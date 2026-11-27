@@ -1,0 +1,1144 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import {
+  ArrowRight,
+  Check,
+  ChevronDown,
+  Clock,
+  Heart,
+  Home,
+  Leaf,
+  LogOut,
+  Mail,
+  MapPin,
+  Menu,
+  Package,
+  Phone,
+  Search,
+  ShieldCheck,
+  ShoppingBag,
+  Store,
+  ThermometerSnowflake,
+  TrendingUp,
+  Truck,
+  User,
+  X,
+} from 'lucide-react';
+import { useCart } from '../context/CartContext';
+import { isStaffRole, ROLE_META, useAuth } from '../context/AuthContext';
+import { useCatalog } from '../context/CatalogContext';
+import { useShopPreferences } from '../context/ShopPreferencesContext';
+import { useLocationPin } from '../context/LocationContext';
+import { useToast } from '../context/ToastContext';
+import { formatINR } from '../data/products';
+import { matchesProductQuery } from '../data/searchSynonyms';
+import { CartDrawer } from './CartDrawer';
+import { FloatingCartBar } from './FloatingCartBar';
+import { LiveOrderAlertBanner } from './admin/LiveOrderAlertBanner';
+import { ScrollToTopButton } from './ScrollToTopButton';
+import { PaymentBadges } from './icons/PaymentBadges';
+import { WmContainer } from './ui/WatermelonContainer';
+
+const CATEGORY_STRIP_LINKS = [
+  { to: '/', label: 'Home' },
+  { to: '/shop', label: 'All Varieties' },
+  { to: '/shop?pack=100g', label: '100 g Trial' },
+  { to: '/shop?buyer=Gyms+%26+Smoothies', label: 'Gyms & Smoothies' },
+  { to: '/shop?buyer=Caf%C3%A9s+%26+Plating', label: 'Cafés & Plating' },
+  { to: '/shop?buyer=Indian+Kitchens', label: 'Indian Kitchens' },
+  { to: '/gyms-and-kitchens', label: 'Bulk B2B' },
+];
+
+const INFO_NAV_LINKS = [
+  { to: '/how-it-works', label: 'How It Works' },
+  { to: '/about', label: 'About' },
+  { to: '/contact', label: 'Contact' },
+];
+
+const MOBILE_NAV_LINKS = [
+  { to: '/', label: 'Home' },
+  { to: '/shop', label: 'Shop All Micro-Greens' },
+  { to: '/shop?pack=100g', label: '100 g Trial Packs' },
+  { to: '/orders', label: 'My Orders & Tracking' },
+  { to: '/gyms-and-kitchens', label: 'Bulk B2B & Weekly Supply' },
+  { to: '/how-it-works', label: 'How It Works' },
+  { to: '/about', label: 'About Our Farm' },
+  { to: '/contact', label: 'Contact & Support' },
+];
+
+const TRENDING_SEARCHES = [
+  'Broccoli',
+  'Sunflower',
+  'Crimson Radish',
+  'Methi',
+  'Pea Shoots',
+  'Wheatgrass',
+];
+
+export function Layout() {
+  const { totalCount, openDrawer, lastAddedAt } = useCart();
+  const { user, logout } = useAuth();
+  const { products, settings } = useCatalog();
+  const { wishlist } = useShopPreferences();
+  const { pinCode, deliveryInfo, updatePinCode } = useLocationPin();
+  const { showToast } = useToast();
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const hideMobileBottomNav =
+    location.pathname.startsWith('/product/') ||
+    location.pathname.startsWith('/admin/products/');
+
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [headerQuery, setHeaderQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [mobileSearchFocused, setMobileSearchFocused] = useState(false);
+  const [pinPopoverOpen, setPinPopoverOpen] = useState(false);
+  const [pinDraft, setPinDraft] = useState(pinCode);
+  const [pinError, setPinError] = useState('');
+  const [alertEmail, setAlertEmail] = useState('');
+  const [alertSubscribed, setAlertSubscribed] = useState(false);
+
+  const searchContainerRef = useRef<HTMLDivElement>(null);
+  const desktopSearchInputRef = useRef<HTMLInputElement>(null);
+  const mobileSearchRef = useRef<HTMLDivElement>(null);
+  const pinContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setPinDraft(pinCode);
+  }, [pinCode]);
+
+  // Press '/' anywhere (outside inputs) to jump straight to search
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+      if (desktopSearchInputRef.current && window.innerWidth >= 768) {
+        e.preventDefault();
+        desktopSearchInputRef.current.focus();
+        setSearchFocused(true);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const liveMatches = useMemo(() => {
+    const q = headerQuery.trim();
+    if (!q) return [];
+    return products
+      .filter((p) => p.inStock !== false)
+      .filter((p) => matchesProductQuery(p, q))
+      .slice(0, 5);
+  }, [headerQuery, products]);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        searchContainerRef.current &&
+        !searchContainerRef.current.contains(e.target as Node)
+      ) {
+        setSearchFocused(false);
+      }
+      if (
+        mobileSearchRef.current &&
+        !mobileSearchRef.current.contains(e.target as Node)
+      ) {
+        setMobileSearchFocused(false);
+      }
+      if (
+        pinContainerRef.current &&
+        !pinContainerRef.current.contains(e.target as Node)
+      ) {
+        setPinPopoverOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = headerQuery.trim();
+    setSearchFocused(false);
+    setMobileSearchFocused(false);
+    setMobileOpen(false);
+    navigate(q ? `/shop?q=${encodeURIComponent(q)}` : '/shop');
+  };
+
+  const handleTrendingClick = (term: string) => {
+    setHeaderQuery(term);
+    setSearchFocused(false);
+    setMobileSearchFocused(false);
+    navigate(`/shop?q=${encodeURIComponent(term)}`);
+  };
+
+  const handleSelectProduct = (slug: string) => {
+    setSearchFocused(false);
+    setMobileSearchFocused(false);
+    setHeaderQuery('');
+    navigate(`/product/${slug}`);
+  };
+
+  const handlePinSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    setPinError('');
+    const res = updatePinCode(pinDraft);
+    if (!res.ok) {
+      setPinError(res.message);
+      return;
+    }
+    setPinPopoverOpen(false);
+    showToast(`Delivering to ${res.pinCode} · ${res.etaShort}`);
+  };
+
+  const handleLogoClick = () => {
+    setMobileOpen(false);
+    setMobileSearchFocused(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleAlertSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!alertEmail.trim()) return;
+    setAlertSubscribed(true);
+    setAlertEmail('');
+  };
+
+  const currentUrl = location.pathname + location.search;
+
+  return (
+    <div className="min-h-screen flex flex-col bg-paper text-ink">
+      {/* Utility Announcement Bar (Hidden on mobile to maximize above-the-fold space) */}
+      <div className="hidden sm:block bg-forest text-paper text-xs border-b border-forest-dark">
+        <WmContainer className="py-1.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-x-5 min-w-0">
+            <span className="inline-flex items-center gap-1.5 font-medium truncate">
+              <Clock className="w-3.5 h-3.5 text-forest-soft shrink-0" aria-hidden="true" />
+              <span className="truncate">{settings.announcementText}</span>
+            </span>
+            <span className="hidden md:inline-flex items-center gap-1.5 text-forest-soft/90 shrink-0">
+              <Truck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Free chilled delivery over ₹999</span>
+            </span>
+          </div>
+
+          <div className="flex items-center gap-4 text-forest-soft/90 shrink-0">
+            <span className="hidden lg:inline">0% GST · Fresh Produce</span>
+            <span className="hidden lg:inline text-white/25" aria-hidden="true">|</span>
+            <Link
+              to="/contact"
+              className="hover:text-white transition-colors font-medium"
+            >
+              Support
+            </Link>
+          </div>
+        </WmContainer>
+      </div>
+
+      {/* 2-Tier Marketplace Sticky Header */}
+      <header className="sticky top-0 z-30 bg-paper/95 backdrop-blur-sm text-ink border-b border-line">
+        {/* MOBILE HEADER (< md): Clean Amazon/Flipkart App Pattern — No Duplicate Cart */}
+        <div className="md:hidden">
+          {/* Mobile Row 1: Logo | Deliver-to-PIN pill | Menu */}
+          <div className="px-4 py-2 flex items-center justify-between gap-2">
+            <Link
+              to="/"
+              onClick={handleLogoClick}
+              aria-label="Utkal Greens — Go to home"
+              className="inline-flex items-center shrink-0"
+            >
+              <img
+                src="/images/utkal-logo.webp"
+                alt="Utkal Greens"
+                className="h-8 w-auto object-contain block mix-blend-multiply"
+              />
+            </Link>
+
+            <div className="flex items-center gap-2 min-w-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setPinPopoverOpen((v) => !v);
+                  setMobileOpen(false);
+                  setPinError('');
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface border border-line text-[11px] font-semibold text-ink max-w-[175px] truncate cursor-pointer"
+              >
+                <MapPin className="w-3.5 h-3.5 text-forest shrink-0" aria-hidden="true" />
+                <span className="truncate tabular-nums">
+                  {deliveryInfo?.ok
+                    ? `${deliveryInfo.pinCode} · ${deliveryInfo.etaShort}`
+                    : 'Set delivery PIN'}
+                </span>
+                <ChevronDown className="w-3 h-3 text-muted shrink-0" aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen((v) => !v);
+                  setPinPopoverOpen(false);
+                }}
+                className="inline-flex items-center justify-center w-10 h-10 text-ink border border-line rounded-lg bg-surface cursor-pointer shrink-0"
+                aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
+                aria-expanded={mobileOpen}
+              >
+                {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              </button>
+            </div>
+          </div>
+
+          {/* Mobile Inline PIN Input Drawer */}
+          {pinPopoverOpen && (
+            <div className="border-t border-line bg-surface px-4 py-3">
+              <form onSubmit={handlePinSave} className="flex gap-2">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  autoFocus
+                  value={pinDraft}
+                  onChange={(e) => {
+                    setPinDraft(e.target.value.replace(/\D/g, ''));
+                    if (pinError) setPinError('');
+                  }}
+                  placeholder="Enter 6-digit Indian PIN (e.g. 751024)"
+                  aria-label="Enter 6-digit Indian PIN code"
+                  className="flex-1 bg-paper border border-line rounded-lg px-3 py-2 text-xs text-ink tabular-nums focus:outline-none focus:border-forest"
+                />
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-lg bg-forest text-white text-xs font-semibold shrink-0 cursor-pointer"
+                >
+                  Apply
+                </button>
+              </form>
+              {pinError && (
+                <p className="mt-1.5 text-xs font-semibold text-terracotta">{pinError}</p>
+              )}
+            </div>
+          )}
+
+          {/* Mobile Row 2: Always-Visible Marketplace Search Bar */}
+          <div ref={mobileSearchRef} className="px-4 pb-2.5 relative">
+            <form
+              onSubmit={handleSearchSubmit}
+              className="flex items-stretch rounded-lg border border-line bg-surface focus-within:border-forest overflow-hidden"
+              role="search"
+            >
+              <div className="relative flex-1 flex items-center">
+                <Search
+                  className="w-4 h-4 text-muted absolute left-3 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={headerQuery}
+                  onFocus={() => setMobileSearchFocused(true)}
+                  onChange={(e) => {
+                    setHeaderQuery(e.target.value);
+                    setMobileSearchFocused(true);
+                  }}
+                  placeholder="Search broccoli, sunflower, methi..."
+                  aria-label="Search micro-greens"
+                  className="w-full bg-transparent pl-9 pr-2.5 py-2 text-xs text-ink placeholder:text-muted/70 focus:outline-none"
+                />
+              </div>
+              <button
+                type="submit"
+                className="px-3.5 bg-forest text-white text-xs font-semibold shrink-0 cursor-pointer"
+              >
+                Go
+              </button>
+            </form>
+
+            {mobileSearchFocused && (
+              <div className="absolute left-4 right-4 mt-1.5 bg-surface border border-line rounded-xl shadow-[0_14px_34px_rgba(26,31,28,0.16)] overflow-hidden z-40">
+                {headerQuery.trim().length === 0 ? (
+                  <div className="p-3.5">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-muted flex items-center gap-1.5 mb-2">
+                      <TrendingUp className="w-3.5 h-3.5 text-forest" aria-hidden="true" />
+                      <span>Trending Searches</span>
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {TRENDING_SEARCHES.map((term) => (
+                        <button
+                          key={term}
+                          type="button"
+                          onClick={() => handleTrendingClick(term)}
+                          className="px-2.5 py-1 rounded-full bg-paper border border-line text-xs font-semibold text-ink"
+                        >
+                          {term}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : liveMatches.length > 0 ? (
+                  <ul className="divide-y divide-line">
+                    {liveMatches.map((p) => (
+                      <li key={p.id}>
+                        <button
+                          type="button"
+                          onClick={() => handleSelectProduct(p.slug)}
+                          className="w-full flex items-center gap-3 p-2.5 text-left hover:bg-paper"
+                        >
+                          <img
+                            src={p.image}
+                            alt={p.name}
+                            className="w-10 h-10 rounded object-cover border border-line shrink-0"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-semibold text-ink truncate">
+                              {p.name}
+                            </p>
+                            <p className="text-[11px] text-muted truncate">{p.flavour}</p>
+                          </div>
+                          <span className="text-xs font-semibold text-forest tabular-nums shrink-0">
+                            {formatINR(p.prices['100g'])}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="p-3 text-xs text-muted text-center">
+                    No varieties matched &ldquo;{headerQuery.trim()}&rdquo;.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* DESKTOP & TABLET HEADER (>= md) */}
+        <WmContainer className="hidden md:flex py-2.5 items-center justify-between gap-4">
+          {/* Left: Logo + Deliver-to-PIN */}
+          <div className="flex items-center gap-3 lg:gap-4 shrink-0">
+            <Link
+              to="/"
+              onClick={handleLogoClick}
+              aria-label="Utkal Greens — Go to home"
+              className="inline-flex items-center shrink-0 transition-opacity duration-150 hover:opacity-85"
+            >
+              <img
+                src="/images/utkal-logo.webp"
+                alt="Utkal Greens"
+                className="h-10 w-auto object-contain block mix-blend-multiply"
+              />
+            </Link>
+
+            <div ref={pinContainerRef} className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setPinPopoverOpen((v) => !v);
+                  setPinError('');
+                }}
+                aria-expanded={pinPopoverOpen}
+                className="flex items-center gap-1.5 h-10 px-2.5 rounded-lg border border-transparent hover:border-line hover:bg-surface transition-colors text-left cursor-pointer"
+              >
+                <MapPin className="w-4 h-4 text-forest shrink-0" aria-hidden="true" />
+                <div className="leading-tight">
+                  <span className="block text-[10px] font-medium text-muted">
+                    Deliver to
+                  </span>
+                  <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-ink tabular-nums">
+                    <span>
+                      {deliveryInfo?.ok
+                        ? `${deliveryInfo.pinCode} · ${deliveryInfo.etaShort}`
+                        : 'Select PIN'}
+                    </span>
+                    <ChevronDown className="w-3 h-3 text-muted" aria-hidden="true" />
+                  </span>
+                </div>
+              </button>
+
+              {pinPopoverOpen && (
+                <div className="absolute left-0 mt-2 w-72 bg-surface border border-line rounded-xl shadow-[0_14px_34px_rgba(26,31,28,0.14)] p-4 z-40">
+                  <p className="text-xs font-semibold text-ink mb-1">
+                    Choose your delivery PIN code
+                  </p>
+                  <p className="text-[11px] text-muted mb-3">
+                    See exact chilled delivery speed across all product pages and auto-fill
+                    Checkout.
+                  </p>
+                  <form onSubmit={handlePinSave} className="flex gap-2">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      autoFocus
+                      value={pinDraft}
+                      onChange={(e) => {
+                        setPinDraft(e.target.value.replace(/\D/g, ''));
+                        if (pinError) setPinError('');
+                      }}
+                      placeholder="6-digit PIN (e.g. 751024)"
+                      aria-label="Enter 6-digit Indian PIN code"
+                      className="flex-1 min-w-0 bg-paper border border-line rounded-lg px-3 py-2 text-xs text-ink tabular-nums focus:outline-none focus:border-forest"
+                    />
+                    <button
+                      type="submit"
+                      className="px-3.5 py-2 rounded-lg bg-forest hover:bg-forest-dark text-white text-xs font-semibold cursor-pointer shrink-0"
+                    >
+                      Apply
+                    </button>
+                  </form>
+                  {pinError && (
+                    <p className="mt-2 text-[11px] font-semibold text-terracotta">
+                      {pinError}
+                    </p>
+                  )}
+                  {deliveryInfo?.ok && !pinError && (
+                    <p className="mt-2.5 text-[11px] text-forest font-medium flex items-start gap-1.5">
+                      <Truck className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>{deliveryInfo.message}</span>
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Center: Dominant Marketplace Search Bar */}
+          <div ref={searchContainerRef} className="flex-1 max-w-2xl relative">
+            <form
+              onSubmit={handleSearchSubmit}
+              className="flex items-stretch h-10 rounded-lg border border-line bg-surface focus-within:border-forest overflow-hidden transition-colors"
+              role="search"
+            >
+              <div className="relative flex-1 flex items-center">
+                <Search
+                  className="w-4 h-4 text-muted absolute left-3.5 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  ref={desktopSearchInputRef}
+                  type="search"
+                  value={headerQuery}
+                  onFocus={() => setSearchFocused(true)}
+                  onChange={(e) => {
+                    setHeaderQuery(e.target.value);
+                    setSearchFocused(true);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      setSearchFocused(false);
+                      desktopSearchInputRef.current?.blur();
+                    }
+                  }}
+                  placeholder="Search broccoli, mooli, methi, rai..."
+                  aria-label="Search micro-greens"
+                  className="w-full bg-transparent pl-10 pr-9 text-sm text-ink placeholder:text-muted/70 focus:outline-none"
+                />
+                {!searchFocused && !headerQuery && (
+                  <kbd
+                    aria-hidden="true"
+                    title="Press / to search"
+                    className="hidden lg:inline-flex items-center justify-center absolute right-2.5 px-1.5 py-0.5 text-[11px] font-mono font-semibold text-muted bg-paper border border-line rounded pointer-events-none"
+                  >
+                    /
+                  </kbd>
+                )}
+              </div>
+              <button
+                type="submit"
+                aria-label="Submit search"
+                className="px-4 bg-forest hover:bg-forest-dark text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
+              >
+                Search
+              </button>
+            </form>
+
+            {searchFocused && (
+              <div className="absolute inset-x-0 mt-2 bg-surface border border-line rounded-xl shadow-[0_14px_36px_rgba(26,31,28,0.14)] overflow-hidden z-40">
+                {headerQuery.trim().length === 0 ? (
+                  <div className="p-4">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-muted flex items-center gap-1.5 mb-2.5">
+                      <TrendingUp className="w-3.5 h-3.5 text-forest" aria-hidden="true" />
+                      <span>Trending Searches</span>
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {TRENDING_SEARCHES.map((term) => (
+                        <button
+                          key={term}
+                          type="button"
+                          onClick={() => handleTrendingClick(term)}
+                          className="px-3 py-1.5 rounded-full bg-paper border border-line hover:border-forest text-xs font-semibold text-ink hover:text-forest transition-colors cursor-pointer"
+                        >
+                          {term}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : liveMatches.length > 0 ? (
+                  <>
+                    <ul className="divide-y divide-line">
+                      {liveMatches.map((p) => (
+                        <li key={p.id}>
+                          <button
+                            type="button"
+                            onClick={() => handleSelectProduct(p.slug)}
+                            className="w-full flex items-center gap-3 p-3 text-left hover:bg-paper transition-colors cursor-pointer"
+                          >
+                            <img
+                              src={p.image}
+                              alt={p.name}
+                              className="w-11 h-11 rounded-md object-cover border border-line shrink-0"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p className="text-sm font-semibold text-ink truncate">
+                                {p.name}
+                              </p>
+                              <p className="text-xs text-muted truncate">
+                                {p.flavour} · {p.harvestDays}
+                              </p>
+                            </div>
+                            <span className="text-xs font-semibold text-forest tabular-nums shrink-0">
+                              From {formatINR(p.prices['100g'])}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                    <button
+                      type="button"
+                      onClick={handleSearchSubmit}
+                      className="w-full py-2.5 px-3 bg-stone/70 hover:bg-stone text-xs font-semibold text-forest flex items-center justify-center gap-1.5 border-t border-line transition-colors cursor-pointer"
+                    >
+                      <span>View all results for &ldquo;{headerQuery.trim()}&rdquo;</span>
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </>
+                ) : (
+                  <div className="p-4 text-center text-xs text-muted">
+                    No micro-greens matched &ldquo;{headerQuery.trim()}&rdquo;.
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Right: Orders + Saved + Account + Cart */}
+          <div className="flex items-center gap-1.5 xl:gap-2 shrink-0">
+            <Link
+              to="/orders"
+              className="hidden lg:inline-flex items-center gap-1.5 h-10 px-2.5 rounded-lg border border-transparent hover:border-line hover:bg-surface text-xs font-semibold text-ink transition-colors whitespace-nowrap"
+            >
+              <Package className="w-4 h-4 text-forest" aria-hidden="true" />
+              <span>Orders</span>
+            </Link>
+
+            <Link
+              to="/shop?saved=1"
+              aria-label={`Saved varieties (${wishlist.length})`}
+              className="inline-flex items-center gap-1.5 h-10 px-2.5 xl:px-3 rounded-lg border border-transparent hover:border-line hover:bg-surface text-xs font-semibold text-ink transition-colors"
+            >
+              <Heart
+                className={`w-4 h-4 ${
+                  wishlist.length > 0 ? 'text-terracotta fill-terracotta' : 'text-muted'
+                }`}
+                aria-hidden="true"
+              />
+              <span className="hidden xl:inline">Saved</span>
+              <span className="tabular-nums text-muted xl:text-ink">
+                ({wishlist.length})
+              </span>
+            </Link>
+
+            {user ? (
+              <div className="flex items-center gap-2 h-10 border border-line bg-surface rounded-lg px-3 text-xs">
+                {isStaffRole(user.role) ? (
+                  <Link
+                    to="/admin"
+                    className="inline-flex items-center gap-1.5 font-semibold text-haldi hover:underline"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span className="max-w-[90px] truncate">
+                      {ROLE_META[user.role].shortLabel}
+                    </span>
+                  </Link>
+                ) : (
+                  <div className="leading-tight">
+                    <span className="block text-[10px] text-muted">Hello,</span>
+                    <span className="font-semibold text-ink max-w-[95px] truncate block">
+                      {user.businessName}
+                    </span>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={logout}
+                  title="Sign out"
+                  aria-label="Sign out"
+                  className="text-muted hover:text-terracotta transition-colors cursor-pointer ml-0.5"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ) : (
+              <Link
+                to="/login"
+                className="inline-flex items-center gap-1.5 h-10 border border-line bg-surface hover:border-forest text-ink text-xs font-semibold px-3.5 rounded-lg transition-colors whitespace-nowrap"
+              >
+                <User className="w-3.5 h-3.5 text-forest" aria-hidden="true" />
+                <span>Sign in</span>
+              </Link>
+            )}
+
+            <button
+              type="button"
+              onClick={openDrawer}
+              key={`cart-btn-${lastAddedAt}`}
+              className={`inline-flex items-center gap-2 h-10 px-3.5 rounded-xl transition-all whitespace-nowrap cursor-pointer active:scale-[0.98] ${
+                totalCount > 0
+                  ? 'bg-forest hover:bg-forest-dark text-white shadow-[0_4px_14px_rgba(27,67,50,0.22)]'
+                  : 'bg-surface border border-line hover:border-forest text-ink'
+              } ${lastAddedAt > 0 ? 'ug-badge-pop' : ''}`}
+              aria-label={`Open harvest bag with ${totalCount} ${totalCount === 1 ? 'item' : 'items'}`}
+            >
+              <ShoppingBag
+                className={`w-4 h-4 shrink-0 ${
+                  totalCount > 0 ? 'text-white' : 'text-forest'
+                }`}
+                aria-hidden="true"
+              />
+              <span className="text-xs font-bold">Bag</span>
+              {totalCount > 0 && (
+                <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-terracotta text-white text-[11px] font-bold inline-flex items-center justify-center tabular-nums">
+                  {totalCount > 99 ? '99+' : totalCount}
+                </span>
+              )}
+            </button>
+          </div>
+        </WmContainer>
+
+        {/* Tier 2 (Desktop & Tablet >= md): Category Quick-Strip with Crisp Active Pill */}
+        <div className="hidden md:block bg-surface border-t border-line">
+          <WmContainer className="py-1.5 flex items-center justify-between gap-3">
+            <nav
+              className="flex items-center gap-1.5 lg:gap-2 xl:gap-3 overflow-x-auto no-scrollbar"
+              aria-label="Shop categories"
+            >
+              {CATEGORY_STRIP_LINKS.map((item) => {
+                const isActive = currentUrl === item.to;
+                return (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`px-2.5 py-1 rounded-md text-xs font-semibold whitespace-nowrap transition-colors ${
+                      isActive
+                        ? 'bg-forest-soft text-forest'
+                        : 'text-ink/85 hover:bg-paper hover:text-forest'
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </nav>
+
+            <div className="hidden lg:flex items-center gap-4 shrink-0 text-xs">
+              {INFO_NAV_LINKS.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className={({ isActive }) =>
+                    `font-medium transition-colors whitespace-nowrap ${
+                      isActive ? 'text-forest font-semibold' : 'text-muted hover:text-ink'
+                    }`
+                  }
+                >
+                  {item.label}
+                </NavLink>
+              ))}
+            </div>
+          </WmContainer>
+        </div>
+
+        {/* Mobile Menu Drawer (Secondary Links & Account) */}
+        {mobileOpen && (
+          <nav
+            className="md:hidden border-t border-line bg-surface px-4 py-3.5 flex flex-col gap-1"
+            aria-label="Mobile"
+          >
+            {MOBILE_NAV_LINKS.map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                onClick={() => setMobileOpen(false)}
+                className={`text-sm font-semibold py-2.5 px-3 rounded-lg transition-colors ${
+                  currentUrl === item.to
+                    ? 'bg-forest-soft text-forest'
+                    : 'text-ink hover:bg-paper'
+                }`}
+              >
+                {item.label}
+              </Link>
+            ))}
+
+            {isStaffRole(user?.role) && (
+              <NavLink
+                to="/admin"
+                onClick={() => setMobileOpen(false)}
+                className="inline-flex items-center gap-2 text-sm font-semibold text-haldi py-2.5 px-3 rounded-lg hover:bg-haldi-soft"
+              >
+                <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+                <span>Admin Dashboard ({ROLE_META[user.role].shortLabel})</span>
+              </NavLink>
+            )}
+
+            <div className="mt-2 pt-3 border-t border-line">
+              {user ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    logout();
+                    setMobileOpen(false);
+                  }}
+                  className="inline-flex items-center gap-2 text-sm font-semibold text-terracotta py-2 px-3"
+                >
+                  <LogOut className="w-4 h-4" aria-hidden="true" />
+                  <span>Sign out ({user.businessName})</span>
+                </button>
+              ) : (
+                <Link
+                  to="/login"
+                  onClick={() => setMobileOpen(false)}
+                  className="inline-flex items-center gap-2 text-sm font-semibold text-forest py-2 px-3"
+                >
+                  <User className="w-4 h-4" aria-hidden="true" />
+                  <span>Sign in / Account</span>
+                </Link>
+              )}
+            </div>
+          </nav>
+        )}
+      </header>
+
+      <main className="flex-1">
+        <Outlet />
+      </main>
+
+      {/* High-Trust E-Commerce Footer */}
+      <footer className="border-t border-line bg-stone text-ink pb-20 md:pb-0">
+        <WmContainer className="py-14 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 text-sm">
+          {/* Brand & Origin */}
+          <div className="lg:col-span-4">
+            <Link
+              to="/"
+              onClick={handleLogoClick}
+              className="inline-block mb-4"
+              aria-label="Utkal Greens — Go to home"
+            >
+              <img
+                src="/images/utkal-logo.webp"
+                alt="Utkal Greens"
+                className="h-12 w-auto object-contain block mix-blend-multiply"
+                loading="lazy"
+              />
+            </Link>
+            <p className="text-muted leading-relaxed max-w-xs">
+              Cut-to-order indoor micro-greens grown in Odisha and dispatched chilled
+              for homes, gyms, cafés, and commercial kitchens across India.
+            </p>
+            <ul className="mt-5 space-y-2 text-xs text-muted">
+              <li className="flex items-center gap-2">
+                <MapPin className="w-3.5 h-3.5 text-forest shrink-0" aria-hidden="true" />
+                <span>Bhubaneswar, Odisha · Pan-India Cold Dispatch</span>
+              </li>
+              <li className="flex items-center gap-2">
+                <Mail className="w-3.5 h-3.5 text-forest shrink-0" aria-hidden="true" />
+                <span>orders@utkalgreens.in</span>
+              </li>
+              <li className="flex items-center gap-2">
+                <Phone className="w-3.5 h-3.5 text-forest shrink-0" aria-hidden="true" />
+                <span>Mon–Sat · 7:00 AM – 7:00 PM IST</span>
+              </li>
+            </ul>
+          </div>
+
+          {/* Storefront Links */}
+          <div className="lg:col-span-2">
+            <p className="font-semibold text-ink mb-3.5">Storefront</p>
+            <ul className="space-y-2.5 text-muted">
+              {MOBILE_NAV_LINKS.slice(0, 6).map((item) => (
+                <li key={item.to}>
+                  <Link to={item.to} className="hover:text-forest transition-colors">
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Freshness & Cold Chain */}
+          <div className="lg:col-span-3">
+            <p className="font-semibold text-ink mb-3.5">Cold-Chain &amp; Fulfillment</p>
+            <ul className="space-y-2.5 text-muted">
+              <li className="flex items-center gap-2">
+                <ThermometerSnowflake className="w-4 h-4 text-forest shrink-0" aria-hidden="true" />
+                <span>Packed dry at 2°C – 4°C</span>
+              </li>
+              <li className="flex items-center gap-2">
+                <Package className="w-4 h-4 text-forest shrink-0" aria-hidden="true" />
+                <span>100 g, 500 g, and 1 kg packs</span>
+              </li>
+              <li className="flex items-center gap-2">
+                <Truck className="w-4 h-4 text-forest shrink-0" aria-hidden="true" />
+                <span>India-only chilled delivery (INR)</span>
+              </li>
+              <li className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-forest shrink-0" aria-hidden="true" />
+                <span>Freshness replacement guarantee</span>
+              </li>
+            </ul>
+          </div>
+
+          {/* Harvest Dispatch Alerts */}
+          <div className="lg:col-span-3">
+            <p className="font-semibold text-ink mb-2">Harvest Dispatch Alerts</p>
+            <p className="text-xs text-muted leading-relaxed mb-3.5">
+              Get weekly harvest slots, new micro-green drops, and B2B bulk rate sheets.
+            </p>
+            {alertSubscribed ? (
+              <div className="flex items-center gap-2 p-3 rounded-lg bg-forest-soft border border-forest/20 text-forest text-xs font-semibold">
+                <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Subscribed to weekly harvest alerts.</span>
+              </div>
+            ) : (
+              <form onSubmit={handleAlertSubmit} className="flex flex-col gap-2">
+                <input
+                  type="email"
+                  required
+                  value={alertEmail}
+                  onChange={(e) => setAlertEmail(e.target.value)}
+                  placeholder="you@kitchen.in"
+                  aria-label="Email for harvest alerts"
+                  className="w-full bg-surface border border-line rounded-lg px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/70 focus:outline-none focus:border-forest"
+                />
+                <button
+                  type="submit"
+                  className="inline-flex items-center justify-center gap-1.5 bg-forest hover:bg-forest-dark text-white text-xs font-semibold px-4 py-2.5 rounded-lg transition-colors cursor-pointer"
+                >
+                  <span>Notify me</span>
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </form>
+            )}
+          </div>
+        </WmContainer>
+
+        {/* Bottom Payment & Trust Strip */}
+        <div className="border-t border-line bg-paper/70">
+          <WmContainer className="py-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted">
+            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-1">
+              <p>© {new Date().getFullYear()} Utkal Greens. Grown in Odisha, India.</p>
+              <span className="inline-flex items-center gap-1 text-forest font-medium">
+                <Leaf className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>100% Pesticide-Free</span>
+              </span>
+            </div>
+            <PaymentBadges compact />
+          </WmContainer>
+        </div>
+      </footer>
+
+      <CartDrawer />
+      <FloatingCartBar />
+      <LiveOrderAlertBanner />
+      <ScrollToTopButton />
+
+      {/* Native 5-Tab Mobile Bottom Navigation Bar (Amazon / Blinkit Filled Active States) */}
+      {!hideMobileBottomNav && (
+        <nav
+          aria-label="Mobile quick navigation"
+          className="md:hidden fixed inset-x-0 bottom-0 z-40 bg-surface/95 backdrop-blur-sm border-t border-line pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_20px_rgba(26,31,28,0.08)]"
+        >
+          <div className="grid grid-cols-5 h-16">
+            {(() => {
+              const isHome = location.pathname === '/';
+              const isSaved = location.search.includes('saved=1');
+              const isShop = location.pathname === '/shop' && !isSaved;
+              const isAccount =
+                location.pathname === '/login' ||
+                location.pathname === '/admin' ||
+                location.pathname === '/orders';
+
+              return (
+                <>
+                  <Link
+                    to="/"
+                    aria-current={isHome ? 'page' : undefined}
+                    className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors active:scale-95 ${
+                      isHome ? 'text-forest' : 'text-muted'
+                    }`}
+                  >
+                    {isHome && (
+                      <span
+                        className="absolute top-0 w-8 h-0.5 rounded-full bg-forest"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full transition-colors ${
+                        isHome ? 'bg-forest-soft' : ''
+                      }`}
+                    >
+                      <Home
+                        className={`w-5 h-5 ${isHome ? 'fill-forest/20 stroke-[2.2]' : ''}`}
+                        aria-hidden="true"
+                      />
+                    </span>
+                    <span>Home</span>
+                  </Link>
+
+                  <Link
+                    to="/shop"
+                    aria-current={isShop ? 'page' : undefined}
+                    className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors active:scale-95 ${
+                      isShop ? 'text-forest' : 'text-muted'
+                    }`}
+                  >
+                    {isShop && (
+                      <span
+                        className="absolute top-0 w-8 h-0.5 rounded-full bg-forest"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full transition-colors ${
+                        isShop ? 'bg-forest-soft' : ''
+                      }`}
+                    >
+                      <Store
+                        className={`w-5 h-5 ${isShop ? 'fill-forest/20 stroke-[2.2]' : ''}`}
+                        aria-hidden="true"
+                      />
+                    </span>
+                    <span>Shop</span>
+                  </Link>
+
+                  <Link
+                    to="/shop?saved=1"
+                    aria-current={isSaved ? 'page' : undefined}
+                    className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors active:scale-95 ${
+                      isSaved ? 'text-forest' : 'text-muted'
+                    }`}
+                  >
+                    {isSaved && (
+                      <span
+                        className="absolute top-0 w-8 h-0.5 rounded-full bg-forest"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span
+                      className={`relative px-2.5 py-0.5 rounded-full transition-colors ${
+                        isSaved ? 'bg-forest-soft' : ''
+                      }`}
+                    >
+                      <Heart
+                        className={`w-5 h-5 ${
+                          isSaved
+                            ? 'fill-terracotta text-terracotta stroke-[2.2]'
+                            : wishlist.length > 0
+                              ? 'text-terracotta'
+                              : ''
+                        }`}
+                        aria-hidden="true"
+                      />
+                      {wishlist.length > 0 && (
+                        <span className="absolute -top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-terracotta text-white text-[10px] font-bold inline-flex items-center justify-center tabular-nums">
+                          {wishlist.length}
+                        </span>
+                      )}
+                    </span>
+                    <span>Saved</span>
+                  </Link>
+
+                  <button
+                    type="button"
+                    onClick={openDrawer}
+                    className="relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-muted hover:text-forest transition-colors cursor-pointer active:scale-95"
+                  >
+                    <span className="relative px-2.5 py-0.5 rounded-full">
+                      <ShoppingBag
+                        className={`w-5 h-5 ${
+                          totalCount > 0 ? 'fill-forest/15 text-forest stroke-[2.1]' : ''
+                        }`}
+                        aria-hidden="true"
+                      />
+                      {totalCount > 0 && (
+                        <span className="absolute -top-0.5 right-0 min-w-[18px] h-4 px-1 rounded-full bg-terracotta text-white text-[10px] font-bold inline-flex items-center justify-center tabular-nums">
+                          {totalCount}
+                        </span>
+                      )}
+                    </span>
+                    <span className={totalCount > 0 ? 'text-forest' : ''}>Bag</span>
+                  </button>
+
+                  <Link
+                    to={isStaffRole(user?.role) ? '/admin' : user ? '/orders' : '/login'}
+                    aria-current={isAccount ? 'page' : undefined}
+                    className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors active:scale-95 ${
+                      isAccount ? 'text-forest' : 'text-muted'
+                    }`}
+                  >
+                    {isAccount && (
+                      <span
+                        className="absolute top-0 w-8 h-0.5 rounded-full bg-forest"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full transition-colors ${
+                        isAccount ? 'bg-forest-soft' : ''
+                      }`}
+                    >
+                      {isStaffRole(user?.role) ? (
+                        <ShieldCheck
+                          className={`w-5 h-5 text-haldi ${
+                            isAccount ? 'fill-haldi/20 stroke-[2.2]' : ''
+                          }`}
+                          aria-hidden="true"
+                        />
+                      ) : user ? (
+                        <Package
+                          className={`w-5 h-5 ${isAccount ? 'fill-forest/20 stroke-[2.2]' : ''}`}
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <User
+                          className={`w-5 h-5 ${isAccount ? 'fill-forest/20 stroke-[2.2]' : ''}`}
+                          aria-hidden="true"
+                        />
+                      )}
+                    </span>
+                    <span>
+                      {isStaffRole(user?.role)
+                        ? 'Admin'
+                        : user
+                          ? 'Orders'
+                          : 'Sign in'}
+                    </span>
+                  </Link>
+                </>
+              );
+            })()}
+          </div>
+        </nav>
+      )}
+    </div>
+  );
+}

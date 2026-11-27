@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-ssr/
+*.local
+
+# Environment secrets (NEVER commit real keys)
+.env
+.env.local
+.env.*.local
+
+# Local planning & research docs (keep private on machine)
+*.md
+
+# Editor & OS files
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+*.log

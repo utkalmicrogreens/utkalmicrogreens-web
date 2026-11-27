@@ -1,0 +1,813 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  ArrowRight,
+  Building2,
+  Check,
+  Copy,
+  ShieldCheck,
+  Tag,
+  Truck,
+  User,
+  X,
+} from 'lucide-react';
+import { formatINR, INDIAN_STATES, PACK_LABELS } from '../data/products';
+import { FREE_DELIVERY_THRESHOLD_INR, useCart } from '../context/CartContext';
+import { useAuth } from '../context/AuthContext';
+import { useCatalog } from '../context/CatalogContext';
+import { useLocationPin } from '../context/LocationContext';
+import { OrderType, useOrders } from '../context/OrdersContext';
+import { sendOrderConfirmationEmail } from '../lib/emailService';
+import { PaymentBadges } from '../components/icons/PaymentBadges';
+import { WmContainer, WmSurface } from '../components/ui/WatermelonContainer';
+
+interface OrderConfirmation {
+  orderId: string;
+  orderType: OrderType;
+  recipientLabel: string;
+  city: string;
+  state: string;
+  pinCode: string;
+  totalINR: number;
+  summaryText: string;
+}
+
+export function CheckoutPage() {
+  const { items, subtotalINR, getProduct, clearCart } = useCart();
+  const { user } = useAuth();
+  const { coupons } = useCatalog();
+  const { pinCode: savedPin } = useLocationPin();
+  const { recordOrder } = useOrders();
+
+  const isBulk = user?.accountKind === 'business';
+  const orderType: OrderType = isBulk ? 'bulk' : 'solo';
+
+  const [contactName, setContactName] = useState(() =>
+    !isBulk && user?.businessName ? user.businessName : ''
+  );
+  const [businessName, setBusinessName] = useState(() =>
+    isBulk && user?.businessName ? user.businessName : ''
+  );
+  const [businessType, setBusinessType] = useState(() =>
+    isBulk && user?.businessType ? user.businessType : 'Gym / Fitness Studio'
+  );
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState(() => user?.email || '');
+  const [addressLine, setAddressLine] = useState('');
+  const [city, setCity] = useState('');
+  const [stateName, setStateName] = useState('Odisha');
+  const [pinCode, setPinCode] = useState(() => savedPin || '');
+  const [gstin, setGstin] = useState('');
+  const [schedule, setSchedule] = useState('One-time order');
+  const [error, setError] = useState('');
+  const [confirmed, setConfirmed] = useState<OrderConfirmation | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCouponCode, setAppliedCouponCode] = useState<string | null>(null);
+  const [couponError, setCouponError] = useState('');
+
+  const appliedCoupon = appliedCouponCode
+    ? coupons.find((c) => c.code === appliedCouponCode && c.active) || null
+    : null;
+  const discountINR =
+    appliedCoupon && subtotalINR >= appliedCoupon.minOrderINR
+      ? Math.round((subtotalINR * appliedCoupon.discountPercent) / 100)
+      : 0;
+  const finalTotalINR = Math.max(0, subtotalINR - discountINR);
+
+  // Real-time forgiving inline validation checks (Postel's Law)
+  const phoneDigits = phone.replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
+  const isPhoneValid = /^[6-9]\d{9}$/.test(phoneDigits);
+  const isPinValid = /^[1-8]\d{5}$/.test(pinCode.trim());
+  const isEmailValid =
+    email.trim().length > 0 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const isGstinValid = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(
+    gstin.trim()
+  );
+
+  const handleApplyCoupon = () => {
+    setCouponError('');
+    const code = couponInput.trim().toUpperCase();
+    if (!code) return;
+    const found = coupons.find((c) => c.code === code && c.active);
+    if (!found) {
+      setCouponError('Invalid or inactive promo code.');
+      return;
+    }
+    if (subtotalINR < found.minOrderINR) {
+      setCouponError(
+        `Minimum order of ${formatINR(found.minOrderINR)} required for ${found.code}.`
+      );
+      return;
+    }
+    setAppliedCouponCode(found.code);
+    setCouponInput('');
+  };
+
+  // Sync defaults if user switches accounts
+  useEffect(() => {
+    if (!user) return;
+    if (!email) setEmail(user.email);
+    if (user.accountKind === 'business') {
+      if (!businessName) setBusinessName(user.businessName);
+      if (user.businessType) setBusinessType(user.businessType);
+    } else {
+      if (!contactName) setContactName(user.businessName);
+    }
+  }, [user?.email, user?.accountKind]);
+
+  if (confirmed) {
+    return (
+      <WmContainer className="max-w-3xl py-10 sm:py-16">
+        {/* 3-Step Checkout Progress Bar (Step 3 Complete) */}
+        <ol
+          aria-label="Checkout progress"
+          className="mb-8 flex items-center justify-between gap-2 text-xs font-semibold"
+        >
+          <li className="flex items-center gap-1.5 text-forest whitespace-nowrap">
+            <span className="w-6 h-6 rounded-full bg-forest text-white inline-flex items-center justify-center shrink-0">
+              <Check className="w-3.5 h-3.5" aria-hidden="true" />
+            </span>
+            <span className="sm:hidden">Bag</span>
+            <span className="hidden sm:inline">Harvest Bag</span>
+          </li>
+          <li className="flex-1 h-0.5 bg-forest" aria-hidden="true" />
+          <li className="flex items-center gap-1.5 text-forest whitespace-nowrap">
+            <span className="w-6 h-6 rounded-full bg-forest text-white inline-flex items-center justify-center shrink-0">
+              <Check className="w-3.5 h-3.5" aria-hidden="true" />
+            </span>
+            <span>Delivery</span>
+          </li>
+          <li className="flex-1 h-0.5 bg-forest" aria-hidden="true" />
+          <li className="flex items-center gap-1.5 text-forest whitespace-nowrap">
+            <span className="w-6 h-6 rounded-full bg-forest text-white inline-flex items-center justify-center shrink-0">
+              <Check className="w-3.5 h-3.5" aria-hidden="true" />
+            </span>
+            <span>Confirmed</span>
+          </li>
+        </ol>
+
+        <WmSurface className="p-6 sm:p-10 ug-fade-up">
+          <div className="flex items-center gap-3.5 text-forest">
+            <svg
+              viewBox="0 0 40 40"
+              className="w-10 h-10 shrink-0"
+              aria-hidden="true"
+            >
+              <circle
+                cx="20"
+                cy="20"
+                r="17"
+                fill="var(--color-forest-soft)"
+                stroke="var(--color-forest)"
+                strokeWidth="2.2"
+                className="ug-stroke-draw"
+              />
+              <path
+                d="M12.5 20.5 L17.8 25.5 L27.8 14.8"
+                fill="none"
+                stroke="var(--color-forest)"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="ug-stroke-draw"
+                style={{ animationDelay: '140ms' }}
+              />
+            </svg>
+            <h1 className="text-2xl sm:text-3xl font-semibold text-ink">
+              {confirmed.orderType === 'solo'
+                ? 'Order confirmed'
+                : 'Bulk order request recorded'}
+            </h1>
+          </div>
+
+          <p className="mt-4 text-muted text-sm leading-relaxed">
+            Reference{' '}
+            <strong className="text-ink tabular-nums">{confirmed.orderId}</strong>{' '}
+            for <strong className="text-ink">{confirmed.recipientLabel}</strong> (
+            {confirmed.city}, {confirmed.state} — {confirmed.pinCode}). Our Odisha
+            farm team will cut your greens fresh in the next 5:00 AM harvest slot
+            and dispatch chilled.
+          </p>
+
+          <div className="mt-6">
+            <label
+              htmlFor="order-summary-copy"
+              className="block text-xs font-semibold text-muted uppercase tracking-wider mb-2"
+            >
+              Order summary ({formatINR(confirmed.totalINR)})
+            </label>
+            <textarea
+              id="order-summary-copy"
+              readOnly
+              rows={9}
+              value={confirmed.summaryText}
+              className="w-full bg-paper border border-line rounded-lg p-3.5 font-mono text-xs text-ink"
+            />
+          </div>
+
+          <div className="mt-5 flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard?.writeText(confirmed.summaryText);
+                setCopied(true);
+                window.setTimeout(() => setCopied(false), 1800);
+              }}
+              className="inline-flex items-center gap-2 bg-terracotta hover:bg-terracotta-hover text-white font-semibold text-sm px-5 py-3 rounded-lg transition-colors cursor-pointer"
+            >
+              <Copy className="w-4 h-4" aria-hidden="true" />
+              <span>{copied ? 'Copied summary' : 'Copy order summary'}</span>
+            </button>
+
+            <Link
+              to="/orders"
+              className="inline-flex items-center gap-2 bg-forest hover:bg-forest-dark text-white font-semibold text-sm px-5 py-3 rounded-lg transition-colors"
+            >
+              <span>Track Order</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </Link>
+
+            <Link
+              to="/shop"
+              className="border border-line bg-paper hover:border-forest text-ink font-semibold text-sm px-5 py-3 rounded-lg transition-colors"
+            >
+              Continue shopping
+            </Link>
+          </div>
+        </WmSurface>
+      </WmContainer>
+    );
+  }
+
+  if (items.length === 0) {
+    return (
+      <WmContainer className="max-w-4xl py-20">
+        <h1 className="text-3xl font-semibold text-ink">Checkout</h1>
+        <p className="mt-3 text-muted">
+          Your harvest bag is currently empty. Add micro-green varieties before
+          checking out.
+        </p>
+        <Link
+          to="/shop"
+          className="mt-6 inline-block bg-terracotta hover:bg-terracotta-hover text-white font-semibold text-sm px-6 py-3 rounded-lg transition-colors"
+        >
+          Go to shop
+        </Link>
+      </WmContainer>
+    );
+  }
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+
+    if (!user) {
+      setError('Please sign in before placing an order.');
+      return;
+    }
+
+    if (!contactName.trim() || !phone.trim()) {
+      setError('Please enter your full name and phone number.');
+      return;
+    }
+
+    if (isBulk && !businessName.trim()) {
+      setError('Please enter your business name for a Bulk / B2B order.');
+      return;
+    }
+
+    if (!/^\d{6}$/.test(pinCode.trim())) {
+      setError('Please enter a valid 6-digit Indian PIN code.');
+      return;
+    }
+
+    if (!addressLine.trim() || !city.trim()) {
+      setError('Please enter your street address and city.');
+      return;
+    }
+
+    const orderId = `UG-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+    const lines = items
+      .map((item) => {
+        const p = getProduct(item.productId);
+        if (!p) return '';
+        return `- ${p.name} (${PACK_LABELS[item.packSize]}) × ${item.quantity} = ${formatINR(p.prices[item.packSize] * item.quantity)}`;
+      })
+      .filter(Boolean)
+      .join('\n');
+
+    const finalSchedule = isBulk ? schedule : 'One-time order';
+    const finalBusinessName = isBulk ? businessName.trim() : contactName.trim();
+    const finalBusinessType = isBulk ? businessType : 'Personal / Home';
+
+    const summaryText = [
+      `Utkal Greens — ${isBulk ? 'Bulk / B2B Order' : 'Home Order'} (${orderId})`,
+      isBulk ? `Business: ${finalBusinessName} (${finalBusinessType})` : null,
+      `Customer: ${contactName.trim()} | Phone: ${phone.trim()}${email ? ` | Email: ${email.trim()}` : ''}`,
+      `Delivery (India): ${addressLine.trim()}, ${city.trim()}, ${stateName} - ${pinCode.trim()}`,
+      isBulk && gstin.trim() ? `GSTIN: ${gstin.trim()}` : null,
+      `Schedule: ${finalSchedule}`,
+      ``,
+      `Items:`,
+      lines,
+      ``,
+      discountINR > 0 && appliedCoupon
+        ? `Promo (${appliedCoupon.code}): -${formatINR(discountINR)}`
+        : null,
+      `Total: ${formatINR(finalTotalINR)} (0% GST — Fresh Produce)`,
+    ]
+      .filter((l) => l !== null)
+      .join('\n');
+
+    const orderItems = items
+      .map((item) => {
+        const p = getProduct(item.productId);
+        if (!p) return null;
+        return {
+          productId: p.id,
+          productName: p.name,
+          packSize: item.packSize,
+          quantity: item.quantity,
+          unitPriceINR: p.prices[item.packSize],
+        };
+      })
+      .filter((i): i is NonNullable<typeof i> => i !== null);
+
+    recordOrder({
+      orderId,
+      orderType,
+      businessName: finalBusinessName,
+      businessType: finalBusinessType,
+      contactName: contactName.trim(),
+      phone: phone.trim(),
+      gstin: isBulk && gstin.trim() ? gstin.trim() : undefined,
+      city: city.trim(),
+      state: stateName,
+      pinCode: pinCode.trim(),
+      schedule: finalSchedule,
+      totalINR: finalTotalINR,
+      items: orderItems,
+    });
+
+    // Trigger branded Resend confirmation + Owner alert via server-side Supabase Edge Function
+    void sendOrderConfirmationEmail({
+      orderId,
+      orderType,
+      customerName: contactName.trim(),
+      customerEmail: email.trim() || user.email,
+      customerPhone: phone.trim(),
+      businessName: isBulk ? finalBusinessName : undefined,
+      gstin: isBulk && gstin.trim() ? gstin.trim() : undefined,
+      city: `${addressLine.trim()}, ${city.trim()}`,
+      state: stateName,
+      pinCode: pinCode.trim(),
+      schedule: finalSchedule,
+      totalINR: finalTotalINR,
+      items: orderItems,
+    });
+
+    setConfirmed({
+      orderId,
+      orderType,
+      recipientLabel: finalBusinessName,
+      city: city.trim(),
+      state: stateName,
+      pinCode: pinCode.trim(),
+      totalINR: finalTotalINR,
+      summaryText,
+    });
+    clearCart();
+  };
+
+  return (
+    <WmContainer className="py-10 sm:py-14">
+      {/* 3-Step Visual Checkout Progress Bar */}
+      <ol
+        aria-label="Checkout progress"
+        className="mb-7 max-w-2xl flex items-center justify-between gap-2 text-xs font-semibold"
+      >
+        <li className="flex items-center gap-1.5 text-forest whitespace-nowrap">
+          <span className="w-6 h-6 rounded-full bg-forest text-white inline-flex items-center justify-center shrink-0">
+            <Check className="w-3.5 h-3.5" aria-hidden="true" />
+          </span>
+          <Link to="/cart" className="hover:underline">
+            <span className="sm:hidden">Bag</span>
+            <span className="hidden sm:inline">Harvest Bag</span>
+          </Link>
+        </li>
+        <li className="flex-1 h-0.5 bg-forest" aria-hidden="true" />
+        <li className="flex items-center gap-1.5 text-ink whitespace-nowrap">
+          <span className="w-6 h-6 rounded-full bg-terracotta text-white inline-flex items-center justify-center shrink-0 tabular-nums">
+            2
+          </span>
+          <span>Delivery</span>
+        </li>
+        <li className="flex-1 h-0.5 bg-line" aria-hidden="true" />
+        <li className="flex items-center gap-1.5 text-muted whitespace-nowrap">
+          <span className="w-6 h-6 rounded-full bg-stone border border-line text-muted inline-flex items-center justify-center shrink-0 tabular-nums">
+            3
+          </span>
+          <span>Confirmed</span>
+        </li>
+      </ol>
+
+      <div className="max-w-2xl">
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-forest-soft border border-forest/15 text-forest text-xs font-semibold mb-3">
+          {isBulk ? (
+            <>
+              <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Business / Bulk Account</span>
+            </>
+          ) : (
+            <>
+              <User className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Personal / Home Account</span>
+            </>
+          )}
+        </div>
+        <h1 className="text-3xl sm:text-4xl font-semibold text-ink">
+          {isBulk ? 'Bulk Order Checkout' : 'Checkout'}
+        </h1>
+        <p className="mt-2 text-sm text-muted">
+          {isBulk
+            ? 'Chilled 2°C–4°C commercial delivery across India with optional GSTIN and recurring supply scheduling.'
+            : 'Fast 1-step home delivery across India. Cut fresh at 5:00 AM and packed dry at 2°C–4°C.'}
+        </p>
+      </div>
+
+      <form
+        onSubmit={handleSubmit}
+        className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
+      >
+        <WmSurface className="lg:col-span-7 space-y-6 p-6 sm:p-8">
+          <h2 className="text-xl font-semibold text-ink">
+            {isBulk ? 'Contact & business details' : 'Your contact details'}
+          </h2>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="c-name" className="block text-xs font-semibold mb-1.5">
+                Full name *
+              </label>
+              <input
+                id="c-name"
+                type="text"
+                required
+                value={contactName}
+                onChange={(e) => setContactName(e.target.value)}
+                placeholder="e.g. Rohit Panda"
+                className="w-full bg-paper border border-line rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-forest"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="c-phone" className="block text-xs font-semibold mb-1.5">
+                Phone number (India) *
+              </label>
+              <div className="relative">
+                <input
+                  id="c-phone"
+                  type="tel"
+                  required
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="+91 98765 43210"
+                  className="w-full bg-paper border border-line rounded-lg pl-3.5 pr-9 py-2.5 text-sm focus:outline-none focus:border-forest"
+                />
+                {isPhoneValid && (
+                  <Check
+                    className="w-4 h-4 text-forest absolute right-3 top-1/2 -translate-y-1/2 ug-badge-pop"
+                    aria-label="Valid Indian phone number"
+                  />
+                )}
+              </div>
+            </div>
+
+            <div className={isBulk ? '' : 'sm:col-span-2'}>
+              <label htmlFor="c-email" className="block text-xs font-semibold mb-1.5">
+                Email address (for harvest updates)
+              </label>
+              <div className="relative">
+                <input
+                  id="c-email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.in"
+                  className="w-full bg-paper border border-line rounded-lg pl-3.5 pr-9 py-2.5 text-sm focus:outline-none focus:border-forest"
+                />
+                {isEmailValid && (
+                  <Check
+                    className="w-4 h-4 text-forest absolute right-3 top-1/2 -translate-y-1/2 ug-badge-pop"
+                    aria-label="Valid email"
+                  />
+                )}
+              </div>
+            </div>
+
+            {/* Business-only fields */}
+            {isBulk && (
+              <>
+                <div>
+                  <label htmlFor="c-biz" className="block text-xs font-semibold mb-1.5">
+                    Business name *
+                  </label>
+                  <input
+                    id="c-biz"
+                    type="text"
+                    required
+                    value={businessName}
+                    onChange={(e) => setBusinessName(e.target.value)}
+                    placeholder="e.g. Kalinga Barbell & Café"
+                    className="w-full bg-paper border border-line rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-forest"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="c-type" className="block text-xs font-semibold mb-1.5">
+                    Business type
+                  </label>
+                  <select
+                    id="c-type"
+                    value={businessType}
+                    onChange={(e) => setBusinessType(e.target.value)}
+                    className="w-full h-10 py-0 bg-paper border border-line rounded-lg px-3 text-sm focus:outline-none focus:border-forest"
+                  >
+                    <option>Gym / Fitness Studio</option>
+                    <option>Café / Smoothie Bar</option>
+                    <option>Restaurant / Hotel</option>
+                    <option>Cloud Kitchen / Caterer</option>
+                    <option>Other Business</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="c-gstin" className="block text-xs font-semibold mb-1.5">
+                    GSTIN (optional)
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="c-gstin"
+                      type="text"
+                      maxLength={15}
+                      value={gstin}
+                      onChange={(e) => setGstin(e.target.value.toUpperCase())}
+                      placeholder="15-character GSTIN"
+                      className="w-full bg-paper border border-line rounded-lg pl-3.5 pr-9 py-2.5 text-sm uppercase focus:outline-none focus:border-forest"
+                    />
+                    {isGstinValid && (
+                      <Check
+                        className="w-4 h-4 text-forest absolute right-3 top-1/2 -translate-y-1/2 ug-badge-pop"
+                        aria-label="Valid GSTIN"
+                      />
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          <h2 className="text-xl font-semibold text-ink pt-4 border-t border-line">
+            Delivery address (India)
+          </h2>
+
+          <div className="space-y-4">
+            <div>
+              <label htmlFor="c-addr" className="block text-xs font-semibold mb-1.5">
+                {isBulk
+                  ? 'Building / Kitchen / Street address *'
+                  : 'House / Flat / Street / Area *'}
+              </label>
+              <input
+                id="c-addr"
+                type="text"
+                required
+                value={addressLine}
+                onChange={(e) => setAddressLine(e.target.value)}
+                className="w-full bg-paper border border-line rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-forest"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label htmlFor="c-city" className="block text-xs font-semibold mb-1.5">
+                  City *
+                </label>
+                <input
+                  id="c-city"
+                  type="text"
+                  required
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  className="w-full bg-paper border border-line rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-forest"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="c-state" className="block text-xs font-semibold mb-1.5">
+                  State / UT *
+                </label>
+                <select
+                  id="c-state"
+                  value={stateName}
+                  onChange={(e) => setStateName(e.target.value)}
+                  className="w-full h-10 py-0 bg-paper border border-line rounded-lg px-3 text-sm focus:outline-none focus:border-forest"
+                >
+                  {INDIAN_STATES.map((st) => (
+                    <option key={st} value={st}>
+                      {st}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="c-pin" className="block text-xs font-semibold mb-1.5">
+                  PIN code *
+                </label>
+                <div className="relative">
+                  <input
+                    id="c-pin"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    required
+                    value={pinCode}
+                    onChange={(e) => setPinCode(e.target.value.replace(/\D/g, ''))}
+                    placeholder="6 digits"
+                    className="w-full bg-paper border border-line rounded-lg pl-3.5 pr-9 py-2.5 text-sm tabular-nums focus:outline-none focus:border-forest"
+                  />
+                  {isPinValid && (
+                    <Check
+                      className="w-4 h-4 text-forest absolute right-3 top-1/2 -translate-y-1/2 ug-badge-pop"
+                      aria-label="Valid 6-digit Indian PIN code"
+                    />
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {isBulk && (
+              <div>
+                <label htmlFor="c-sched" className="block text-xs font-semibold mb-1.5">
+                  Supply frequency
+                </label>
+                <select
+                  id="c-sched"
+                  value={schedule}
+                  onChange={(e) => setSchedule(e.target.value)}
+                  className="w-full h-10 py-0 bg-paper border border-line rounded-lg px-3 text-sm focus:outline-none focus:border-forest"
+                >
+                  <option>One-time order</option>
+                  <option>Weekly recurring supply</option>
+                  <option>Twice-weekly recurring supply</option>
+                </select>
+              </div>
+            )}
+          </div>
+
+          {error && (
+            <p className="text-sm font-medium text-terracotta" role="alert">
+              {error}
+            </p>
+          )}
+        </WmSurface>
+
+        <WmSurface className="lg:col-span-5 p-6 sm:p-8">
+          <h2 className="text-xl font-semibold text-ink">Order summary</h2>
+
+          <ul className="mt-5 divide-y divide-line border-t border-b border-line text-sm">
+            {items.map((item) => {
+              const p = getProduct(item.productId);
+              if (!p) return null;
+              return (
+                <li
+                  key={`${item.productId}-${item.packSize}`}
+                  className="py-3.5 flex justify-between gap-4"
+                >
+                  <div>
+                    <p className="font-medium text-ink">
+                      {p.name} ({item.packSize})
+                    </p>
+                    <p className="text-xs text-muted">Qty: {item.quantity}</p>
+                  </div>
+                  <p className="font-semibold text-ink tabular-nums">
+                    {formatINR(p.prices[item.packSize] * item.quantity)}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+
+          {/* Promo Code */}
+          <div className="mt-4 pt-4 border-t border-line">
+            {appliedCoupon && discountINR > 0 ? (
+              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-forest-soft border border-forest/20 text-xs text-forest">
+                <span className="inline-flex items-center gap-1.5 font-semibold">
+                  <Tag className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>
+                    {appliedCoupon.code} applied (-{appliedCoupon.discountPercent}%)
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setAppliedCouponCode(null)}
+                  aria-label="Remove promo code"
+                  className="text-forest hover:text-terracotta cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ) : (
+              <div>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={couponInput}
+                    onChange={(e) => {
+                      setCouponInput(e.target.value.toUpperCase());
+                      if (couponError) setCouponError('');
+                    }}
+                    placeholder="Promo code (e.g. FRESH10)"
+                    aria-label="Promo code"
+                    className="flex-1 min-w-0 bg-paper border border-line rounded-lg px-3 py-2 text-xs uppercase text-ink focus:outline-none focus:border-forest"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleApplyCoupon}
+                    className="px-3.5 py-2 rounded-lg border border-line bg-paper hover:border-forest text-xs font-semibold text-ink cursor-pointer shrink-0"
+                  >
+                    Apply
+                  </button>
+                </div>
+                {couponError && (
+                  <p className="mt-1.5 text-xs text-terracotta font-medium">
+                    {couponError}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
+          <dl className="mt-4 space-y-2 text-xs text-muted">
+            <div className="flex justify-between">
+              <dt>Subtotal</dt>
+              <dd className="tabular-nums text-ink">{formatINR(subtotalINR)}</dd>
+            </div>
+            {discountINR > 0 && (
+              <div className="flex justify-between text-forest font-semibold">
+                <dt>Promo discount</dt>
+                <dd className="tabular-nums">-{formatINR(discountINR)}</dd>
+              </div>
+            )}
+            <div className="flex justify-between">
+              <dt>Chilled Delivery</dt>
+              <dd className="font-semibold text-forest">
+                {finalTotalINR >= FREE_DELIVERY_THRESHOLD_INR
+                  ? 'Free'
+                  : 'Confirmed by PIN'}
+              </dd>
+            </div>
+            <div className="flex justify-between">
+              <dt>GST (Fresh produce)</dt>
+              <dd>0% (Exempt)</dd>
+            </div>
+          </dl>
+
+          <div className="mt-4 pt-4 border-t border-line flex justify-between items-baseline">
+            <span className="text-sm font-semibold text-ink">Total (INR)</span>
+            <span className="text-2xl font-semibold text-ink tabular-nums">
+              {formatINR(finalTotalINR)}
+            </span>
+          </div>
+
+          <button
+            type="submit"
+            className="mt-6 w-full bg-terracotta hover:bg-terracotta-hover text-white font-semibold text-sm px-6 py-3.5 rounded-xl transition-colors cursor-pointer active:scale-[0.99]"
+          >
+            {isBulk
+              ? `Place Bulk Order · ${formatINR(finalTotalINR)}`
+              : `Place Order · ${formatINR(finalTotalINR)}`}
+          </button>
+
+          <div className="mt-4 pt-4 border-t border-line">
+            <PaymentBadges compact />
+          </div>
+
+          <div className="mt-4 space-y-2 text-xs text-muted">
+            <p className="flex items-center gap-2">
+              <Truck className="w-3.5 h-3.5 text-forest shrink-0" aria-hidden="true" />
+              <span>Cut fresh at 5:00 AM and packed dry at 2°C–4°C.</span>
+            </p>
+            <p className="flex items-center gap-2">
+              <ShieldCheck className="w-3.5 h-3.5 text-forest shrink-0" aria-hidden="true" />
+              <span>100% freshness replacement guarantee across India.</span>
+            </p>
+          </div>
+        </WmSurface>
+      </form>
+    </WmContainer>
+  );
+}

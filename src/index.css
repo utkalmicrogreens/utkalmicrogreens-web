@@ -1,0 +1,202 @@
+@import "tailwindcss";
+
+@theme {
+  /* 20% Display Font: Bricolage Grotesque (expressive Gen-Z neo-grotesque for primary headings h1/h2) */
+  --font-serif: "Bricolage Grotesque", system-ui, -apple-system, sans-serif;
+  /* 80% Primary Font: Onest (clean, open modern humanist sans for body, UI, cards, forms, INR pricing) */
+  --font-sans: "Onest", "Segoe UI", system-ui, -apple-system, sans-serif;
+
+  /* Heirloom Harvest & Laterite — Daylight-First High-Trust Palette */
+  --color-paper: #fbf9f4;
+  --color-surface: #ffffff;
+  --color-stone: #f2ede3;
+  --color-ink: #1a1f1c;
+  --color-muted: #535d56;
+  --color-line: #e5e0d5;
+  --color-forest: #1b4332;
+  --color-forest-dark: #122e22;
+  --color-forest-soft: #ebf2ec;
+  --color-terracotta: #b83b1a;
+  --color-terracotta-hover: #962d12;
+  --color-haldi: #b7791f;
+  --color-haldi-soft: #f9f1df;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    scroll-behavior: smooth;
+  }
+
+  /* Strictly 20% serif allocation: primary section headings & brand display only */
+  h1,
+  h2,
+  .font-display {
+    font-family: var(--font-serif);
+    font-optical-sizing: auto;
+    letter-spacing: -0.02em;
+  }
+
+  /* Remaining headings (h3, h4) stay in clean 80% sans-serif for crisp scannability */
+  h3,
+  h4 {
+    font-family: var(--font-sans);
+    letter-spacing: -0.01em;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--color-forest);
+    outline-offset: 2px;
+  }
+
+  /* Crisp, vertically centered native selects across all browsers/mobile */
+  select {
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    -moz-appearance: none !important;
+    line-height: 1.25;
+    padding-right: 2.25rem !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23535d56' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.65rem center;
+    background-size: 14px 14px;
+  }
+
+  select::picker-icon {
+    display: none !important;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Purposeful e-commerce micro-interactions */
+@keyframes ug-badge-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes ug-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ug-price-tick {
+  from {
+    opacity: 0.45;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ug-qty-tick {
+  0% {
+    transform: scale(0.84);
+  }
+  55% {
+    transform: scale(1.16);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes ug-unlock-pulse {
+  0% {
+    transform: scale(0.98);
+  }
+  50% {
+    transform: scale(1.015);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes ug-stroke-draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.ug-badge-pop {
+  animation: ug-badge-pop 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ug-fade-up {
+  animation: ug-fade-up 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ug-price-tick {
+  animation: ug-price-tick 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ug-qty-tick {
+  display: inline-block;
+  animation: ug-qty-tick 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ug-unlock-pulse {
+  animation: ug-unlock-pulse 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ug-stroke-draw {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: ug-stroke-draw 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ug-badge-pop,
+  .ug-fade-up,
+  .ug-price-tick,
+  .ug-qty-tick,
+  .ug-unlock-pulse,
+  .ug-stroke-draw {
+    animation: none;
+    opacity: 1;
+    transform: none;
+    stroke-dashoffset: 0;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
