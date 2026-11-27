@@ -46,6 +46,36 @@ const NEVER_DO = [
   'Never hide behind "no returns on perishables" excuses if summer heat ever warms a shipment.',
 ] as const;
 
+const TEAM_MEMBERS = [
+  {
+    id: 'founder',
+    role: 'Founder',
+    name: 'Soumyajeet Chakra',
+    focus: 'Indoor Grow Ops & Cold-Chain Architecture',
+    bio: 'Leads our 5:00 AM dry-cut harvest protocol, climate-controlled indoor racks in Bhubaneswar, and Pan-India chilled dispatch standards.',
+    image: '/images/team/marketing-executive.jpg',
+    badgeClass: 'bg-forest text-white',
+  },
+  {
+    id: 'cofounder',
+    role: 'Co-Founder',
+    name: 'Srijew Namabrahma Das',
+    focus: 'Quality Standards & Commercial Partnerships',
+    bio: 'Oversees seed hygiene, zero-pesticide coco-peat nutrition checks, and standing weekly supply relationships with gyms and kitchens.',
+    image: '/images/team/founder.jpg',
+    badgeClass: 'bg-forest-soft text-forest',
+  },
+  {
+    id: 'marketing',
+    role: 'Marketing Executive',
+    name: 'Salin Swain',
+    focus: 'Brand Growth, Cafés & Community',
+    bio: 'Connects Utkal Greens with specialty cafés, fitness studios, and daily home smoothie drinkers across Odisha and India.',
+    image: '/images/team/cofounder.jpg',
+    badgeClass: 'bg-haldi-soft text-haldi',
+  },
+] as const;
+
 export function AboutPage() {
   return (
     <div className="bg-paper">
@@ -131,6 +161,63 @@ export function AboutPage() {
                 </div>
               );
             })}
+          </div>
+        </WmContainer>
+      </section>
+
+      {/* 1B. MEET THE TEAM (CLEAN AMAZON-INSPIRED STATIC 3-COLUMN GRID) */}
+      <section className="bg-paper border-b border-line">
+        <WmContainer className="py-12 sm:py-16">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div className="max-w-2xl">
+              <p className="text-xs font-bold uppercase tracking-wider text-forest">
+                The People Behind the 5:00 AM Harvest
+              </p>
+              <h2 className="mt-1 text-2xl sm:text-3xl font-bold text-ink">
+                Meet the Utkal Greens team
+              </h2>
+            </div>
+            <p className="text-xs sm:text-sm text-muted max-w-md">
+              A hands-on Bhubaneswar team obsessed with clean growing media,
+              crisp stems, and on-time chilled delivery.
+            </p>
+          </div>
+
+          <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {TEAM_MEMBERS.map((member) => (
+              <article
+                key={member.id}
+                className="group rounded-2xl bg-surface border border-line overflow-hidden shadow-[0_2px_10px_rgba(26,31,28,0.04)] hover:border-forest/45 hover:shadow-[0_14px_32px_rgba(26,31,28,0.08)] transition-all duration-300 flex flex-col"
+              >
+                <div className="relative aspect-[4/5] bg-stone overflow-hidden">
+                  <img
+                    src={member.image}
+                    alt={`${member.name} — ${member.role} at Utkal Greens`}
+                    className="w-full h-full object-cover object-top transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                    loading="lazy"
+                  />
+                  <span
+                    className={`absolute top-3.5 left-3.5 px-2.5 py-1 rounded-lg text-[11px] font-bold tracking-wide shadow-xs ${member.badgeClass}`}
+                  >
+                    {member.role}
+                  </span>
+                </div>
+
+                <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between">
+                  <div>
+                    <h3 className="text-lg font-bold text-ink leading-snug">
+                      {member.name}
+                    </h3>
+                    <p className="mt-0.5 text-xs font-semibold text-forest">
+                      {member.focus}
+                    </p>
+                    <p className="mt-3 text-xs sm:text-sm text-muted leading-relaxed">
+                      {member.bio}
+                    </p>
+                  </div>
+                </div>
+              </article>
+            ))}
           </div>
         </WmContainer>
       </section>
