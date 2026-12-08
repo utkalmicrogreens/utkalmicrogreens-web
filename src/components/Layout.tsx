@@ -31,7 +31,10 @@ import { useShopPreferences } from '../context/ShopPreferencesContext';
 import { useLocationPin } from '../context/LocationContext';
 import { useToast } from '../context/ToastContext';
 import { formatINR } from '../data/products';
+import { BRAND_PROMISES } from '../data/policies';
 import { matchesProductQuery } from '../data/searchSynonyms';
+import { supabase } from '../lib/supabase';
+import { validateEmail } from '../lib/emailValidator';
 import { CartDrawer } from './CartDrawer';
 import { FloatingCartBar } from './FloatingCartBar';
 import { LiveOrderAlertBanner } from './admin/LiveOrderAlertBanner';
@@ -89,6 +92,8 @@ export function Layout() {
   const [pinError, setPinError] = useState('');
   const [alertEmail, setAlertEmail] = useState('');
   const [alertSubscribed, setAlertSubscribed] = useState(false);
+  const [alertSubmitting, setAlertSubmitting] = useState(false);
+  const [alertError, setAlertError] = useState('');
 
   const desktopSearchInputRef = useRef<HTMLInputElement>(null);
   const mobileSearchRef = useRef<HTMLDivElement>(null);
@@ -209,11 +214,47 @@ export function Layout() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleAlertSubmit = (e: React.FormEvent) => {
+  const handleAlertSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!alertEmail.trim()) return;
-    setAlertSubscribed(true);
-    setAlertEmail('');
+    setAlertError('');
+    const trimmed = alertEmail.trim();
+    if (!trimmed) return;
+
+    const check = validateEmail(trimmed);
+    if (!check.valid) {
+      setAlertError(check.error || 'Please enter a valid email address.');
+      return;
+    }
+
+    if (!supabase) {
+      setAlertError('Subscription service unavailable right now. Please try again shortly.');
+      return;
+    }
+
+    setAlertSubmitting(true);
+    try {
+      const { error: dbErr } = await supabase.from('inquiries').insert({
+        inquiry_type: 'harvest_alert',
+        name: trimmed,
+        business_name: '',
+        phone: '',
+        state_name: 'India',
+        message: `Weekly harvest alert signup: ${trimmed}`,
+      });
+
+      if (dbErr) {
+        setAlertError('Could not save your signup right now. Please retry in a moment.');
+        return;
+      }
+
+      setAlertSubscribed(true);
+      setAlertEmail('');
+      showToast('Subscribed to weekly Utkal Microgreens harvest alerts');
+    } catch {
+      setAlertError('Network error while subscribing. Please try again.');
+    } finally {
+      setAlertSubmitting(false);
+    }
   };
 
   const currentUrl = location.pathname + location.search;
@@ -886,7 +927,7 @@ export function Layout() {
               </li>
               <li className="flex items-center gap-2">
                 <Phone className="w-3.5 h-3.5 text-forest shrink-0" aria-hidden="true" />
-                <span>Mon–Sat · 7:00 AM – 7:00 PM IST</span>
+                <span>{BRAND_PROMISES.supportHours}</span>
               </li>
             </ul>
           </div>
@@ -934,7 +975,34 @@ export function Layout() {
               </li>
               <li className="flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-forest shrink-0" aria-hidden="true" />
-                <span>Freshness replacement guarantee</span>
+                <Link to="/policies#replacement" className="hover:text-forest transition-colors">
+                  6-hour freshness replacement policy
+                </Link>
+              </li>
+            </ul>
+            <p className="font-semibold text-ink mt-5 mb-2.5 text-xs uppercase tracking-wider">
+              Policies
+            </p>
+            <ul className="flex flex-wrap gap-x-3.5 gap-y-1.5 text-xs text-muted">
+              <li>
+                <Link to="/policies#shipping" className="hover:text-forest transition-colors">
+                  Shipping
+                </Link>
+              </li>
+              <li>
+                <Link to="/policies#replacement" className="hover:text-forest transition-colors">
+                  Replacement
+                </Link>
+              </li>
+              <li>
+                <Link to="/policies#privacy" className="hover:text-forest transition-colors">
+                  Privacy
+                </Link>
+              </li>
+              <li>
+                <Link to="/policies#terms" className="hover:text-forest transition-colors">
+                  Purchase Terms
+                </Link>
               </li>
             </ul>
           </div>
@@ -943,7 +1011,7 @@ export function Layout() {
           <div className="lg:col-span-3">
             <p className="font-semibold text-ink mb-2">Harvest Dispatch Alerts</p>
             <p className="text-xs text-muted leading-relaxed mb-3.5">
-              Get weekly harvest slots, new micro-green drops, and B2B bulk rate sheets.
+              Get weekly harvest slots, new microgreen drops, and B2B bulk rate sheets.
             </p>
             {alertSubscribed ? (
               <div className="flex items-center gap-2 p-3 rounded-lg bg-forest-soft border border-forest/20 text-forest text-xs font-semibold">
@@ -956,16 +1024,25 @@ export function Layout() {
                   type="email"
                   required
                   value={alertEmail}
-                  onChange={(e) => setAlertEmail(e.target.value)}
+                  onChange={(e) => {
+                    setAlertEmail(e.target.value);
+                    if (alertError) setAlertError('');
+                  }}
                   placeholder="you@kitchen.in"
                   aria-label="Email for harvest alerts"
                   className="w-full bg-surface border border-line rounded-lg px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/70 focus:outline-none focus:border-forest"
                 />
+                {alertError && (
+                  <p role="alert" className="text-xs font-semibold text-terracotta">
+                    {alertError}
+                  </p>
+                )}
                 <button
                   type="submit"
-                  className="inline-flex items-center justify-center gap-1.5 bg-forest hover:bg-forest-dark text-white text-xs font-semibold px-4 py-2.5 rounded-lg transition-colors cursor-pointer"
+                  disabled={alertSubmitting}
+                  className="inline-flex items-center justify-center gap-1.5 bg-forest hover:bg-forest-dark disabled:opacity-60 text-white text-xs font-semibold px-4 py-2.5 rounded-lg transition-colors cursor-pointer"
                 >
-                  <span>Notify me</span>
+                  <span>{alertSubmitting ? 'Saving…' : 'Notify me'}</span>
                   <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               </form>
@@ -977,7 +1054,7 @@ export function Layout() {
         <div className="border-t border-line bg-paper/70">
           <WmContainer className="py-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted">
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-1">
-              <p>© {new Date().getFullYear()} Utkal Greens. Grown in Odisha, India.</p>
+              <p>© {new Date().getFullYear()} {BRAND_PROMISES.brandName}. Grown in Odisha, India.</p>
               <span className="inline-flex items-center gap-1 text-forest font-medium">
                 <Leaf className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>100% Pesticide-Free</span>

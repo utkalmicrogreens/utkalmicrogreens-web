@@ -13,9 +13,11 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { INDIAN_STATES } from '../data/products';
+import { BRAND_PROMISES } from '../data/policies';
 import { supabase } from '../lib/supabase';
 import { sendInquiryAlertEmail } from '../lib/emailService';
 import { useToast } from '../context/ToastContext';
+import { usePageMeta } from '../hooks/usePageMeta';
 import { WmContainer, WmSurface } from '../components/ui/WatermelonContainer';
 
 type InquiryType = 'home' | 'b2b' | 'sample' | 'delivery';
@@ -31,6 +33,12 @@ const WHATSAPP_DESK_PHONE = '919861000000';
 
 export function ContactPage() {
   const { showToast } = useToast();
+  usePageMeta({
+    title: 'Contact Bhubaneswar Farm & Dispatch Desk | Utkal Microgreens',
+    description:
+      'Reach the Utkal Microgreens farm and cold-chain desk in Bhubaneswar for home order support, 6-hour freshness replacement, or B2B wholesale supply.',
+    canonicalPath: '/contact',
+  });
   const [inquiryType, setInquiryType] = useState<InquiryType>('home');
   const [name, setName] = useState('');
   const [business, setBusiness] = useState('');
@@ -38,57 +46,104 @@ export function ContactPage() {
   const [phone, setPhone] = useState('');
   const [message, setMessage] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const [inquiryRef, setInquiryRef] = useState('');
 
   const activeInquiryLabel =
     INQUIRY_TYPES.find((t) => t.id === inquiryType)?.label ?? 'General Inquiry';
 
   const isCommercialIntent = inquiryType === 'b2b' || inquiryType === 'sample';
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !phone.trim()) return;
-    if (supabase) {
-      void supabase.from('inquiries').insert({
+    setSubmitError('');
+    if (!name.trim() || !phone.trim()) {
+      setSubmitError('Please enter your name and phone number.');
+      return;
+    }
+
+    if (!supabase) {
+      setSubmitError(
+        'Our online enquiry service is temporarily unavailable. Your message is still below — please retry or chat with us on WhatsApp.'
+      );
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const refCode = `UG-INQ-${Date.now().toString(36).toUpperCase().slice(-5)}`;
+      const { error: dbErr } = await supabase.from('inquiries').insert({
         inquiry_type: inquiryType,
         name: name.trim(),
         business_name: business.trim(),
         phone: phone.trim(),
         state_name: stateName,
-        message: message.trim(),
+        message: `[Ref: ${refCode}] ${message.trim()}`,
       });
+
+      if (dbErr) {
+        setSubmitError(
+          'Could not save your enquiry right now. Your text is preserved below — please retry or use WhatsApp.'
+        );
+        return;
+      }
+
+      setInquiryRef(refCode);
+      setSubmitted(true);
+      showToast(`Inquiry recorded (${refCode})`);
+
+      // Send email notification separately without blocking durable confirmation
+      void sendInquiryAlertEmail({
+        inquiryType: `${activeInquiryLabel} (${refCode})`,
+        name: name.trim(),
+        businessName: business.trim() || undefined,
+        phone: phone.trim(),
+        stateName,
+        message: `[Ref: ${refCode}] ${message.trim() || 'No additional notes'}`,
+      });
+    } catch {
+      setSubmitError(
+        'Network error while sending your message. Your text has been kept — please try again.'
+      );
+    } finally {
+      setSubmitting(false);
     }
-    void sendInquiryAlertEmail({
-      inquiryType: activeInquiryLabel,
-      name: name.trim(),
-      businessName: business.trim() || undefined,
-      phone: phone.trim(),
-      stateName,
-      message: message.trim() || undefined,
-    });
-    setSubmitted(true);
-    showToast('Inquiry logged — our Bhubaneswar farm desk replies within 2 hrs');
   };
 
   const whatsappEscalationUrl = useMemo(() => {
     const lines = [
-      `Hi Utkal Greens Desk (${activeInquiryLabel}),`,
+      `Hi ${BRAND_PROMISES.brandName} Desk (${activeInquiryLabel}),`,
+      inquiryRef ? `Reference: ${inquiryRef}` : null,
       `Name: ${name || '—'}`,
       ...(business ? [`Business / Kitchen: ${business}`] : []),
       `Phone: ${phone || '—'}`,
       `State: ${stateName}`,
       ...(message ? [`Message: ${message}`] : []),
-    ];
+    ].filter(Boolean);
     return `https://wa.me/${WHATSAPP_DESK_PHONE}?text=${encodeURIComponent(
       lines.join('\n')
     )}`;
-  }, [activeInquiryLabel, name, business, phone, stateName, message]);
+  }, [activeInquiryLabel, inquiryRef, name, business, phone, stateName, message]);
+
+  const generalWhatsappUrl = useMemo(() => {
+    const greetingByType: Record<InquiryType, string> = {
+      home: `Hi ${BRAND_PROMISES.brandName} Support, I need help with a home microgreens order.`,
+      b2b: `Hi ${BRAND_PROMISES.brandName} B2B Desk, I would like wholesale rates for our gym / café / kitchen.`,
+      sample: `Hi ${BRAND_PROMISES.brandName} Desk, I have a question about the ₹499 Commercial Tasting Kit.`,
+      delivery: `Hi ${BRAND_PROMISES.brandName} Dispatch, please confirm chilled delivery availability for my PIN code.`,
+    };
+    return `https://wa.me/${WHATSAPP_DESK_PHONE}?text=${encodeURIComponent(
+      greetingByType[inquiryType]
+    )}`;
+  }, [inquiryType]);
 
   const replacementWhatsappUrl = `https://wa.me/${WHATSAPP_DESK_PHONE}?text=${encodeURIComponent(
-    'Hi Utkal Greens Support, I need quick help with an existing order / 6-hour freshness replacement SLA. My Order ID is: '
+    `Hi ${BRAND_PROMISES.brandName} Support, I need help with an existing order / 6-hour freshness replacement policy. My Order ID is: `
   )}`;
 
   const b2bWhatsappUrl = `https://wa.me/${WHATSAPP_DESK_PHONE}?text=${encodeURIComponent(
-    'Hi Utkal Greens B2B Desk, please share your wholesale micro-green rate sheet for our gym / café / kitchen.'
+    `Hi ${BRAND_PROMISES.brandName} B2B Desk, please share your wholesale microgreen rate sheet for our gym / café / kitchen.`
   )}`;
 
   return (
@@ -112,11 +167,11 @@ export function ContactPage() {
             <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-semibold text-ink">
               <span className="inline-flex items-center gap-1.5">
                 <Clock className="w-4 h-4 text-forest shrink-0" aria-hidden="true" />
-                Mon–Sat · 7:00 AM – 6:00 PM IST
+                {BRAND_PROMISES.supportHours}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-forest shrink-0" aria-hidden="true" />
-                Avg. WhatsApp response under 2 hours
+                {BRAND_PROMISES.responseSla}
               </span>
             </div>
           </div>
@@ -246,7 +301,7 @@ export function ContactPage() {
                   and harvest cut confirmations.
                 </p>
                 <a
-                  href={b2bWhatsappUrl}
+                  href={generalWhatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="mt-3 w-full min-h-[42px] px-4 rounded-lg bg-forest hover:bg-forest-dark text-white font-bold text-xs inline-flex items-center justify-center gap-2 transition-colors"
@@ -267,14 +322,19 @@ export function ContactPage() {
                     />
                     <div>
                       <h3 className="text-xl sm:text-2xl font-bold text-ink">
-                        Message received by our farm desk
+                        Message recorded by our farm desk
                       </h3>
+                      {inquiryRef && (
+                        <p className="mt-1 text-xs font-mono font-semibold text-forest">
+                          Reference: {inquiryRef}
+                        </p>
+                      )}
                       <p className="mt-1.5 text-sm text-muted leading-relaxed">
                         Thank you, <strong className="text-ink">{name}</strong>.
                         Your <strong className="text-ink">{activeInquiryLabel}</strong>{' '}
-                        inquiry ({stateName}) has been logged. Our team will reach
+                        inquiry ({stateName}) has been saved. Our team will reach
                         out on <strong className="text-ink">{phone}</strong> within
-                        2 business hours.
+                        2 hours during staffed hours ({BRAND_PROMISES.supportHours}).
                       </p>
                     </div>
                   </div>
@@ -435,11 +495,21 @@ export function ContactPage() {
                     />
                   </div>
 
+                  {submitError && (
+                    <p
+                      role="alert"
+                      className="text-xs font-semibold text-terracotta bg-terracotta-soft border border-terracotta/25 rounded-lg px-3.5 py-2.5"
+                    >
+                      {submitError}
+                    </p>
+                  )}
+
                   <button
                     type="submit"
-                    className="w-full sm:w-auto min-h-[54px] px-8 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white font-bold text-base shadow-[0_8px_20px_rgba(184,59,26,0.22)] active:scale-[0.98] transition-all cursor-pointer"
+                    disabled={submitting}
+                    className="w-full sm:w-auto min-h-[54px] px-8 rounded-xl bg-terracotta hover:bg-terracotta-hover disabled:opacity-60 text-white font-bold text-base shadow-[0_8px_20px_rgba(184,59,26,0.22)] active:scale-[0.98] transition-all cursor-pointer"
                   >
-                    Send Message to Farm Desk
+                    {submitting ? 'Saving your message…' : 'Send Message to Farm Desk'}
                   </button>
                 </form>
               )}

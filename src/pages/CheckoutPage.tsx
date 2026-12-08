@@ -34,7 +34,7 @@ interface OrderConfirmation {
 }
 
 export function CheckoutPage() {
-  const { items, subtotalINR, getProduct, clearCart } = useCart();
+  const { items, pricing, subtotalINR, clearCart } = useCart();
   const { user } = useAuth();
   const { coupons } = useCatalog();
   const { pinCode: savedPin } = useLocationPin();
@@ -298,21 +298,24 @@ export function CheckoutPage() {
 
     const orderId = `UG-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(1000 + Math.random() * 9000)}`;
 
-    const lines = items
-      .map((item) => {
-        const p = getProduct(item.productId);
-        if (!p) return '';
-        return `- ${p.name} (${PACK_LABELS[item.packSize]}) × ${item.quantity} = ${formatINR(p.prices[item.packSize] * item.quantity)}`;
+    const lines = pricing.lines
+      .map((line) => {
+        const badgePart = line.offerBadge ? ` [${line.offerBadge}]` : '';
+        return `- ${line.product.name} (${PACK_LABELS[line.item.packSize]})${badgePart} × ${line.item.quantity} = ${formatINR(line.lineFinalTotalINR)}`;
       })
-      .filter(Boolean)
       .join('\n');
 
-    const finalSchedule = isBulk ? schedule : 'One-time order';
+    const inferredSchedule = pricing.lines.some((l) => l.cadence === 'twice-weekly')
+      ? 'Twice-weekly supply'
+      : pricing.lines.some((l) => l.cadence === 'weekly')
+      ? 'Weekly auto-harvest'
+      : 'One-time order';
+    const finalSchedule = isBulk ? schedule : inferredSchedule;
     const finalBusinessName = isBulk ? businessName.trim() : contactName.trim();
     const finalBusinessType = isBulk ? businessType : 'Personal / Home';
 
     const summaryText = [
-      `Utkal Greens — ${isBulk ? 'Bulk / B2B Order' : 'Home Order'} (${orderId})`,
+      `Utkal Microgreens — ${isBulk ? 'Bulk / B2B Order' : 'Home Order'} (${orderId})`,
       isBulk ? `Business: ${finalBusinessName} (${finalBusinessType})` : null,
       `Customer: ${contactName.trim()} | Phone: ${phone.trim()}${email ? ` | Email: ${email.trim()}` : ''}`,
       `Delivery (India): ${addressLine.trim()}, ${city.trim()}, ${stateName} - ${pinCode.trim()}`,
@@ -322,6 +325,9 @@ export function CheckoutPage() {
       `Items:`,
       lines,
       ``,
+      pricing.offerSavingsINR > 0
+        ? `Offer Savings: -${formatINR(pricing.offerSavingsINR)}`
+        : null,
       discountINR > 0 && appliedCoupon
         ? `Promo (${appliedCoupon.code}): -${formatINR(discountINR)}`
         : null,
@@ -330,19 +336,15 @@ export function CheckoutPage() {
       .filter((l) => l !== null)
       .join('\n');
 
-    const orderItems = items
-      .map((item) => {
-        const p = getProduct(item.productId);
-        if (!p) return null;
-        return {
-          productId: p.id,
-          productName: p.name,
-          packSize: item.packSize,
-          quantity: item.quantity,
-          unitPriceINR: p.prices[item.packSize],
-        };
-      })
-      .filter((i): i is NonNullable<typeof i> => i !== null);
+    const orderItems = pricing.lines.map((line) => ({
+      productId: line.product.id,
+      productName: line.product.name,
+      packSize: line.item.packSize,
+      quantity: line.item.quantity,
+      unitPriceINR: line.effectiveUnitPriceINR,
+      cadence: line.cadence,
+      offerBadge: line.offerBadge || undefined,
+    }));
 
     recordOrder({
       orderId,
@@ -688,26 +690,32 @@ export function CheckoutPage() {
           <h2 className="text-xl font-semibold text-ink">Order summary</h2>
 
           <ul className="mt-5 divide-y divide-line border-t border-b border-line text-sm">
-            {items.map((item) => {
-              const p = getProduct(item.productId);
-              if (!p) return null;
-              return (
-                <li
-                  key={`${item.productId}-${item.packSize}`}
-                  className="py-3.5 flex justify-between gap-4"
-                >
-                  <div>
-                    <p className="font-medium text-ink">
-                      {p.name} ({item.packSize})
-                    </p>
-                    <p className="text-xs text-muted">Qty: {item.quantity}</p>
-                  </div>
-                  <p className="font-semibold text-ink tabular-nums">
-                    {formatINR(p.prices[item.packSize] * item.quantity)}
+            {pricing.lines.map((line) => (
+              <li
+                key={line.key}
+                className="py-3.5 flex justify-between gap-4"
+              >
+                <div>
+                  <p className="font-medium text-ink">
+                    {line.product.name} ({line.item.packSize})
                   </p>
-                </li>
-              );
-            })}
+                  <p className="text-xs text-muted">
+                    Qty: {line.item.quantity}
+                    {line.offerBadge ? ` · ${line.offerBadge}` : ''}
+                  </p>
+                </div>
+                <div className="text-right tabular-nums">
+                  <p className="font-semibold text-ink">
+                    {formatINR(line.lineFinalTotalINR)}
+                  </p>
+                  {line.lineFinalTotalINR < line.lineListTotalINR && (
+                    <p className="text-[11px] text-muted line-through">
+                      {formatINR(line.lineListTotalINR)}
+                    </p>
+                  )}
+                </div>
+              </li>
+            ))}
           </ul>
 
           {/* Promo Code */}
@@ -761,9 +769,33 @@ export function CheckoutPage() {
           </div>
 
           <dl className="mt-4 space-y-2 text-xs text-muted">
+            {pricing.offerSavingsINR > 0 && (
+              <>
+                <div className="flex justify-between">
+                  <dt>List subtotal</dt>
+                  <dd className="tabular-nums line-through">
+                    {formatINR(pricing.listSubtotalINR)}
+                  </dd>
+                </div>
+                <div className="flex justify-between text-forest font-semibold">
+                  <dt>
+                    {pricing.sampleKitDiscountINR > 0
+                      ? 'Commercial Tasting Kit savings'
+                      : pricing.volumeTier.discountPct > 0
+                      ? `${pricing.volumeTier.name} bulk (-${pricing.volumeTier.discountPct}%)`
+                      : 'Weekly auto-harvest (-10%)'}
+                  </dt>
+                  <dd className="tabular-nums">
+                    -{formatINR(pricing.offerSavingsINR)}
+                  </dd>
+                </div>
+              </>
+            )}
             <div className="flex justify-between">
               <dt>Subtotal</dt>
-              <dd className="tabular-nums text-ink">{formatINR(subtotalINR)}</dd>
+              <dd className="tabular-nums text-ink font-semibold">
+                {formatINR(subtotalINR)}
+              </dd>
             </div>
             {discountINR > 0 && (
               <div className="flex justify-between text-forest font-semibold">
@@ -772,11 +804,11 @@ export function CheckoutPage() {
               </div>
             )}
             <div className="flex justify-between">
-              <dt>Chilled Delivery</dt>
-              <dd className="font-semibold text-forest">
+              <dt>Chilled Delivery (est.)</dt>
+              <dd className="font-semibold text-forest tabular-nums">
                 {finalTotalINR >= FREE_DELIVERY_THRESHOLD_INR
                   ? 'Free'
-                  : 'Confirmed by PIN'}
+                  : formatINR(pricing.deliveryFeeEstimateINR)}
               </dd>
             </div>
             <div className="flex justify-between">

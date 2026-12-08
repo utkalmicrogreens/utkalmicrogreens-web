@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { useLocationPin } from '../context/LocationContext';
+import { usePageMeta } from '../hooks/usePageMeta';
 import { WmContainer, WmSurface } from '../components/ui/WatermelonContainer';
 import {
   ColdChainBoxIcon,
@@ -42,7 +43,7 @@ const GROW_STAGES = [
     title: 'Cut dry above the root line',
     detail:
       'Before morning heat rises, shoots are harvested completely dry above the coco-peat mat. Zero hydro-washing means zero trapped surface water—the #1 cause of slime.',
-    metric: 'Zero washing needed',
+    metric: 'Dry-cut · Rinse before serving',
   },
   {
     step: '04',
@@ -102,6 +103,12 @@ const STORAGE_TIPS = [
 
 export function HowItWorksPage() {
   const { pinCode, deliveryInfo, updatePinCode } = useLocationPin();
+  usePageMeta({
+    title: 'How Our 5:00 AM Dry-Cut Harvest & Cold Chain Works | Utkal Microgreens',
+    description:
+      'See how Utkal Microgreens grows indoor microgreens in Bhubaneswar, harvests dry at 5:00 AM, and dispatches chilled at 2°C–4°C across India.',
+    canonicalPath: '/how-it-works',
+  });
   const [pinInput, setPinInput] = useState(pinCode);
   const [pinError, setPinError] = useState('');
 

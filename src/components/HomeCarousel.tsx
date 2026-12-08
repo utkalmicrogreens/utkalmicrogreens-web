@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import { WmSurface } from './ui/WatermelonContainer';
 
 interface Slide {
@@ -13,53 +13,60 @@ interface Slide {
 const SLIDES: Slide[] = [
   {
     src: '/images/carousel-farm.webp',
-    alt: 'Indoor vertical micro-green farm racks with sunflower and pea shoot trays',
+    alt: 'Indoor vertical microgreen farm racks with sunflower and pea shoot trays',
     tag: 'Indoor Farm · Odisha',
     caption: 'Controlled indoor racks',
-    detail: 'Coco-peat trays grown under full-spectrum LEDs with RO water and zero synthetic pesticides.',
+    detail:
+      'Coco-peat trays grown under full-spectrum LEDs with RO water and zero synthetic pesticides.',
   },
   {
     src: '/images/carousel-gym.webp',
-    alt: 'Broccoli and sunflower micro-greens beside a post-workout smoothie and meal-prep bowl',
+    alt: 'Broccoli and sunflower microgreens beside a post-workout smoothie and meal-prep bowl',
     tag: 'Gyms & Daily Nutrition',
     caption: 'Ready for smoothies and macro bowls',
-    detail: 'Broccoli, sunflower, and wheatgrass harvested young for dense nutrition and crisp texture.',
+    detail:
+      'Broccoli, sunflower, and wheatgrass harvested young for dense nutrition and crisp texture.',
   },
   {
     src: '/images/carousel-kitchen.webp',
-    alt: 'Chef plating crimson radish and red amaranth micro-greens onto a restaurant dish',
+    alt: 'Chef plating crimson radish and red amaranth microgreens onto a restaurant dish',
     tag: 'Cafés & Kitchens',
-    caption: 'Plated dry in commercial kitchens',
-    detail: 'Crimson radish and red amaranth cut dry for bright colour, clean crunch, and zero sogginess.',
+    caption: 'Crisp finish for commercial kitchens',
+    detail:
+      'Crimson radish and red amaranth cut dry for bright colour, clean crunch, and zero sogginess.',
   },
   {
     src: '/images/carousel-pack.webp',
-    alt: 'Cut micro-greens packed in vented punnets and 500g wholesale trays',
+    alt: 'Cut microgreens packed in vented punnets and 500g wholesale trays',
     tag: '2°C–4°C Cold Chain',
     caption: 'Dispatched chilled across India',
-    detail: 'Vented 100 g trial punnets, 500 g kitchen packs, and 1 kg bulk trays sealed for 6–10 day freshness.',
+    detail:
+      'Vented 100 g trial punnets, 500 g kitchen packs, and 1 kg bulk trays sealed for 6–10 day freshness.',
   },
 ];
 
 export function HomeCarousel() {
   const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const [userPaused, setUserPaused] = useState(false);
+  const [hoverOrFocusPaused, setHoverOrFocusPaused] = useState(false);
   const touchStartX = useRef<number | null>(null);
 
+  const isPaused = userPaused || hoverOrFocusPaused;
+
   useEffect(() => {
-    if (paused) return;
+    if (isPaused) return;
     const timer = window.setInterval(() => {
       setIndex((i) => (i + 1) % SLIDES.length);
     }, 5000);
     return () => window.clearInterval(timer);
-  }, [paused]);
+  }, [isPaused]);
 
   const prev = () => setIndex((i) => (i - 1 + SLIDES.length) % SLIDES.length);
   const next = () => setIndex((i) => (i + 1) % SLIDES.length);
 
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartX.current = e.touches[0].clientX;
-    setPaused(true);
+    setHoverOrFocusPaused(true);
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
@@ -68,15 +75,24 @@ export function HomeCarousel() {
     if (delta > 40) prev();
     else if (delta < -40) next();
     touchStartX.current = null;
-    setPaused(false);
+    setHoverOrFocusPaused(false);
   };
 
   return (
     <WmSurface className="overflow-hidden border-line bg-surface shadow-[0_10px_30px_rgba(26,31,28,0.06)]">
       <div
+        role="region"
+        aria-roledescription="carousel"
+        aria-label="Utkal Microgreens farm and harvest highlights"
         className="relative"
-        onMouseEnter={() => setPaused(true)}
-        onMouseLeave={() => setPaused(false)}
+        onMouseEnter={() => setHoverOrFocusPaused(true)}
+        onMouseLeave={() => setHoverOrFocusPaused(false)}
+        onFocusCapture={() => setHoverOrFocusPaused(true)}
+        onBlurCapture={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            setHoverOrFocusPaused(false);
+          }
+        }}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
       >
@@ -86,12 +102,20 @@ export function HomeCarousel() {
             style={{ transform: `translateX(-${index * 100}%)` }}
           >
             {SLIDES.map((slide, i) => (
-              <div key={slide.src} className="w-full h-full shrink-0 relative">
+              <div
+                key={slide.src}
+                className="w-full h-full shrink-0 relative"
+                aria-hidden={i !== index}
+              >
                 <img
                   src={slide.src}
                   alt={slide.alt}
+                  width={1200}
+                  height={750}
+                  sizes="(max-width: 1024px) 100vw, 50vw"
                   className="w-full h-full object-cover block"
                   loading={i === 0 ? 'eager' : 'lazy'}
+                  fetchPriority={i === 0 ? 'high' : 'auto'}
                   decoding="async"
                 />
               </div>
@@ -101,6 +125,27 @@ export function HomeCarousel() {
           <span className="absolute top-3.5 left-3.5 px-3 py-1 rounded-md bg-paper/95 border border-line text-[11px] font-semibold text-forest shadow-xs">
             {SLIDES[index].tag}
           </span>
+
+          {/* Pause / Play Carousel Control (WCAG 2.2.2) */}
+          <button
+            type="button"
+            onClick={() => setUserPaused((p) => !p)}
+            aria-label={userPaused ? 'Play slide rotation' : 'Pause slide rotation'}
+            aria-pressed={userPaused}
+            className="absolute top-3.5 right-3.5 z-10 inline-flex items-center gap-1.5 px-2.5 h-8 rounded-full bg-paper/95 hover:bg-surface border border-line text-[11px] font-semibold text-ink transition-colors cursor-pointer shadow-xs"
+          >
+            {userPaused ? (
+              <>
+                <Play className="w-3 h-3 text-forest" aria-hidden="true" />
+                <span>Play</span>
+              </>
+            ) : (
+              <>
+                <Pause className="w-3 h-3 text-forest" aria-hidden="true" />
+                <span>Pause</span>
+              </>
+            )}
+          </button>
 
           {/* Subtle navigation arrows */}
           <button
@@ -135,20 +180,20 @@ export function HomeCarousel() {
 
           <div
             className="flex items-center gap-1.5 shrink-0"
-            role="tablist"
-            aria-label="Carousel slides"
+            role="group"
+            aria-label="Choose a slide"
           >
             {SLIDES.map((s, i) => (
               <button
                 key={s.src}
                 type="button"
                 onClick={() => setIndex(i)}
-                aria-label={`Show slide ${i + 1}`}
-                aria-selected={i === index}
-                className={`h-2 rounded-full transition-all cursor-pointer ${
+                aria-label={`Slide ${i + 1} of ${SLIDES.length}: ${s.caption}`}
+                aria-current={i === index ? 'true' : undefined}
+                className={`h-2.5 rounded-full transition-all cursor-pointer ${
                   i === index
                     ? 'w-7 bg-forest'
-                    : 'w-2 bg-line hover:bg-muted/50'
+                    : 'w-2.5 bg-line hover:bg-muted/60'
                 }`}
               />
             ))}

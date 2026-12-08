@@ -41,6 +41,7 @@ import { useLocationPin } from '../context/LocationContext';
 import { useToast } from '../context/ToastContext';
 import { ProductArtwork } from '../components/ProductArtwork';
 import { ProductCard } from '../components/ProductCard';
+import { usePageMeta } from '../hooks/usePageMeta';
 import { WmContainer, WmSurface } from '../components/ui/WatermelonContainer';
 
 const PACKS: PackSize[] = ['100g', '500g', '1kg'];
@@ -61,6 +62,53 @@ export function ProductPage() {
   const { slug } = useParams<{ slug: string }>();
   const { products } = useCatalog();
   const product = products.find((p) => p.slug === slug);
+
+  const productJsonLd = useMemo(() => {
+    if (!product) return null;
+    const origin =
+      typeof window !== 'undefined' ? window.location.origin : 'https://utkalmicrogreens-web.vercel.app';
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: `${product.name} Microgreens`,
+      description: product.description,
+      image: product.image.startsWith('http') ? product.image : `${origin}${product.image}`,
+      brand: {
+        '@type': 'Brand',
+        name: 'Utkal Microgreens',
+      },
+      sku: product.id,
+      offers: {
+        '@type': 'AggregateOffer',
+        priceCurrency: 'INR',
+        lowPrice: product.prices['100g'],
+        highPrice: product.prices['1kg'],
+        offerCount: 3,
+        availability:
+          product.inStock === false
+            ? 'https://schema.org/OutOfStock'
+            : 'https://schema.org/InStock',
+        url: `${origin}/product/${product.slug}`,
+      },
+    };
+  }, [product]);
+
+  usePageMeta(
+    product
+      ? {
+          title: `${product.name} Microgreens – 100 g, 500 g & 1 kg | Utkal Microgreens`,
+          description: `${product.flavourNote}. Cut-to-order ${product.name} microgreens from Bhubaneswar, Odisha. Starting at ₹${product.prices['100g']} for 100 g with chilled 2°C–4°C dispatch.`,
+          canonicalPath: `/product/${product.slug}`,
+          ogImage: product.image,
+          ogType: 'product',
+          jsonLd: productJsonLd,
+        }
+      : {
+          title: 'Variety Not Found (404) | Utkal Microgreens',
+          description: 'This microgreen variety is not in our current catalog.',
+          noIndex: true,
+        }
+  );
   const { addItem, openDrawer } = useCart();
   const { user } = useAuth();
   const { getProductReviews, getProductRating, submitProductReview } =
@@ -213,14 +261,14 @@ export function ProductPage() {
   const lineTotal = effectiveUnitPrice * qty;
 
   const handleAdd = () => {
-    addItem(product.id, pack, qty);
+    addItem(product.id, pack, qty, { cadence: frequency });
     setAdded(true);
     openDrawer();
     window.setTimeout(() => setAdded(false), 1600);
   };
 
   const handleBuyNow = () => {
-    addItem(product.id, pack, qty);
+    addItem(product.id, pack, qty, { cadence: frequency });
     if (user) {
       navigate('/checkout');
     } else {

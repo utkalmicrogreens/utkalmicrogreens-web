@@ -26,9 +26,9 @@ export function evaluateIndianPin(rawPin: string): PinEvaluation {
     return {
       ok: true,
       pinCode: clean,
-      regionLabel: 'Odisha',
-      etaShort: 'Tomorrow 7 AM',
-      message: `Next-day morning chilled delivery to ${clean} (within 24 hrs from Bhubaneswar).`,
+      regionLabel: 'Odisha (Est.)',
+      etaShort: 'Est. Tomorrow 7 AM',
+      message: `Estimated next-day morning chilled delivery to ${clean} (within 24 hrs from Bhubaneswar; final slot confirmed at checkout).`,
     };
   }
   const expressPrefixes = new Set([
@@ -38,17 +38,17 @@ export function evaluateIndianPin(rawPin: string): PinEvaluation {
     return {
       ok: true,
       pinCode: clean,
-      regionLabel: 'Metro Express',
-      etaShort: '24–36 hrs',
-      message: `Express cold-chain delivery to ${clean} — arrives in 24–36 hrs.`,
+      regionLabel: 'Metro Express (Est.)',
+      etaShort: 'Est. 24–36 hrs',
+      message: `Estimated 24–36 hr express cold-chain delivery to ${clean} (subject to courier lane & 5:00 AM cut-off; confirm on WhatsApp for urgent slots).`,
     };
   }
   return {
     ok: true,
     pinCode: clean,
-    regionLabel: 'Pan-India',
-    etaShort: '36–48 hrs',
-    message: `Chilled pan-India dispatch to ${clean} — arrives in 36–48 hrs.`,
+    regionLabel: 'Pan-India (Est.)',
+    etaShort: 'Est. 36–48 hrs',
+    message: `Estimated 36–48 hr chilled dispatch to ${clean} (courier coverage confirmed at checkout or via our Bhubaneswar desk).`,
   };
 }
 

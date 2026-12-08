@@ -33,9 +33,9 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     'Cut-to-order shoots harvested in 5–12 days and packed dry at 2°C–4°C. Supplied in 100 g, 500 g, and 1 kg packs across India.',
   dispatchNotice: 'India-only cold-packed dispatch',
   announcementText: 'Cut to order · Next harvest dispatch tomorrow 5:00 AM IST',
-  seoTitle: 'Utkal Greens — Fresh Cut-to-Order Micro-Greens Across India',
+  seoTitle: 'Fresh Microgreens in Bhubaneswar & Pan-India | Utkal Microgreens',
   seoDescription:
-    'Order fresh cut-to-order micro-greens online in India. Chilled 2°C–4°C delivery in 100 g, 500 g, and 1 kg packs for homes, gyms, cafés, and commercial kitchens.',
+    'Order fresh cut-to-order microgreens from Utkal Microgreens in Bhubaneswar, Odisha. Chilled 2°C–4°C delivery in 100 g, 500 g, and 1 kg packs for homes, gyms, cafés, and commercial kitchens.',
   ga4MeasurementId: '',
 };
 

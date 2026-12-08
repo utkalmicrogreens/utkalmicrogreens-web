@@ -20,12 +20,20 @@ import {
   Truck,
 } from 'lucide-react';
 import { formatINR } from '../data/products';
+import {
+  getActiveWholesaleTier,
+  getNextWholesaleTier,
+  SAMPLE_KIT_IDS,
+  SAMPLE_KIT_PRICE_INR,
+  WHOLESALE_TIERS,
+} from '../lib/pricing';
 import { supabase } from '../lib/supabase';
 import { sendInquiryAlertEmail } from '../lib/emailService';
 import { useCatalog } from '../context/CatalogContext';
 import { useCart } from '../context/CartContext';
 import { useReviews } from '../context/ReviewsContext';
 import { useToast } from '../context/ToastContext';
+import { usePageMeta } from '../hooks/usePageMeta';
 import { WmContainer, WmSurface } from '../components/ui/WatermelonContainer';
 import {
   ColdChainBoxIcon,
@@ -36,71 +44,6 @@ import {
 
 type BulkPackUnit = '500g' | '1kg';
 type DeliveryCadence = 'weekly' | 'twice-weekly';
-
-const WHOLESALE_TIERS = [
-  {
-    id: 'trial',
-    name: 'Trial',
-    volume: '< 3 kg / week',
-    minKg: 0,
-    targetMultiplier: 1,
-    discountLabel: 'Standard rate',
-    discountPct: 0,
-    popular: false,
-    perks: [
-      '500 g vented kitchen packs',
-      'Zero minimum commitment',
-      'Ideal for menu trials & pop-ups',
-    ],
-  },
-  {
-    id: 'growth',
-    name: 'Growth',
-    volume: '3 – 5.5 kg / week',
-    minKg: 3,
-    targetMultiplier: 1,
-    discountLabel: '10% Off',
-    discountPct: 10,
-    popular: false,
-    perks: [
-      'Free chilled delivery included',
-      'Fixed weekly harvest slot',
-      '0% GST commercial invoice',
-    ],
-  },
-  {
-    id: 'commercial',
-    name: 'Commercial',
-    volume: '6 – 9.5 kg / week',
-    minKg: 6,
-    targetMultiplier: 2,
-    discountLabel: '16% Off',
-    discountPct: 16,
-    popular: true,
-    perks: [
-      'Priority 5:00 AM dry-cut slot',
-      'Weekly or twice-weekly drops',
-      'Instant replacement SLA',
-    ],
-  },
-  {
-    id: 'enterprise',
-    name: 'Enterprise',
-    volume: '10+ kg / week',
-    minKg: 10,
-    targetMultiplier: 4,
-    discountLabel: '22% Off',
-    discountPct: 22,
-    popular: false,
-    perks: [
-      'Dedicated farm account desk',
-      'Custom reserved grow trays',
-      'Multi-outlet billing support',
-    ],
-  },
-] as const;
-
-const SAMPLE_KIT_IDS = ['broccoli', 'sunflower', 'radish', 'pea-shoots'] as const;
 
 const BUSINESS_PRESETS = [
   {
@@ -162,22 +105,14 @@ const B2B_FAQS = [
   },
 ] as const;
 
-function getActiveWholesaleTier(totalKg: number) {
-  if (totalKg >= 10) return WHOLESALE_TIERS[3];
-  if (totalKg >= 6) return WHOLESALE_TIERS[2];
-  if (totalKg >= 3) return WHOLESALE_TIERS[1];
-  return WHOLESALE_TIERS[0];
-}
-
-function getNextWholesaleTier(totalKg: number) {
-  if (totalKg < 3) return WHOLESALE_TIERS[1];
-  if (totalKg < 6) return WHOLESALE_TIERS[2];
-  if (totalKg < 10) return WHOLESALE_TIERS[3];
-  return null;
-}
-
 export function GymsKitchensPage() {
   const { products } = useCatalog();
+  usePageMeta({
+    title: 'Bulk B2B Microgreens Supply for Gyms, Cafés & Kitchens | Utkal Microgreens',
+    description:
+      'Weekly and twice-weekly commercial microgreens supply from Bhubaneswar, Odisha. ₹499 4-pack tasting kit, volume slabs up to 22% off, and 0% GST invoices.',
+    canonicalPath: '/gyms-and-kitchens',
+  });
   const { addItem, openDrawer } = useCart();
   const { reviews } = useReviews();
   const { showToast } = useToast();
@@ -201,6 +136,9 @@ export function GymsKitchensPage() {
     phone: '',
   });
   const [quoteSubmitted, setQuoteSubmitted] = useState(false);
+  const [quoteSubmitting, setQuoteSubmitting] = useState(false);
+  const [quoteError, setQuoteError] = useState('');
+  const [quoteRef, setQuoteRef] = useState('');
 
   const activePreset =
     BUSINESS_PRESETS.find((b) => b.id === selectedPresetId) ?? BUSINESS_PRESETS[0];
@@ -304,22 +242,28 @@ export function GymsKitchensPage() {
 
   const handleAddSampleKit = () => {
     sampleKitProducts.forEach((product) => {
-      addItem(product.id, '100g', 1);
+      addItem(product.id, '100g', 1, { offerTag: 'sample-kit' });
     });
-    showToast('Commercial 4-Pack Sample Kit added to your bag', {
-      actionLabel: 'View bag',
-      onAction: openDrawer,
-    });
+    showToast(
+      `Commercial 4-Pack Sample Kit (${formatINR(SAMPLE_KIT_PRICE_INR)}) added to your bag`,
+      {
+        actionLabel: 'View bag',
+        onAction: openDrawer,
+      }
+    );
     openDrawer();
   };
 
   const handleAddBulkPlan = () => {
     if (selectedItems.length === 0) return;
     selectedItems.forEach((item) => {
-      addItem(item.product.id, packUnit, item.packs);
+      addItem(item.product.id, packUnit, item.packs, {
+        cadence,
+        offerTag: 'wholesale',
+      });
     });
     showToast(
-      `Weekly B2B plan (${totalKg} kg · ${activeTier.name} tier) added to bag`,
+      `B2B ${cadence === 'twice-weekly' ? 'twice-weekly' : 'weekly'} plan (${totalKg} kg · ${formatINR(discountedTotal)}) added to bag`,
       {
         actionLabel: 'View bag',
         onAction: openDrawer,
@@ -334,7 +278,7 @@ export function GymsKitchensPage() {
         ? 'Twice-Weekly (Mon + Thu 5 AM)'
         : 'Weekly (Mon 5 AM)';
     const lines = [
-      'Hi Utkal Greens B2B Desk,',
+      'Hi Utkal Microgreens B2B Desk,',
       '',
       `I would like a commercial supply quote for *${activePreset.label}*:`,
       `• Delivery Cadence: ${cadenceLabel}`,
@@ -366,44 +310,78 @@ export function GymsKitchensPage() {
     discountedTotal,
   ]);
 
-  const handleEnterpriseQuoteSubmit = (e: React.FormEvent) => {
+  const handleEnterpriseQuoteSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!quoteForm.businessName.trim() || !quoteForm.phone.trim()) return;
-    if (supabase) {
-      void supabase.from('inquiries').insert({
+    setQuoteError('');
+    if (!quoteForm.businessName.trim() || !quoteForm.phone.trim()) {
+      setQuoteError('Please enter your business name and phone number.');
+      return;
+    }
+
+    if (!supabase) {
+      setQuoteError(
+        'Our online enquiry service is temporarily unavailable. Please use WhatsApp or try again shortly.'
+      );
+      return;
+    }
+
+    setQuoteSubmitting(true);
+    try {
+      const refCode = `UG-B2B-${Date.now().toString(36).toUpperCase().slice(-5)}`;
+      const { error: dbErr } = await supabase.from('inquiries').insert({
         inquiry_type: 'b2b-chain',
         name: quoteForm.businessName.trim(),
         business_name: quoteForm.businessName.trim(),
         phone: quoteForm.phone.trim(),
         state_name: quoteForm.cityPin.trim() || 'India',
         weekly_volume: quoteForm.weeklyVolume,
-        message: 'Custom 15+ kg/week chain quote request',
+        message: `[Ref: ${refCode}] Custom 15+ kg/week chain quote request`,
       });
+
+      if (dbErr) {
+        setQuoteError(
+          'Could not record your request right now. Your details are still saved below — please retry or message us on WhatsApp.'
+        );
+        return;
+      }
+
+      setQuoteRef(refCode);
+      setQuoteSubmitted(true);
+      showToast(`Custom farm rate request recorded (${refCode})`);
+
+      // Fire staff notification separately without blocking durable confirmation
+      void sendInquiryAlertEmail({
+        inquiryType: `B2B 15+ kg/week Chain Quote (${refCode})`,
+        name: quoteForm.businessName.trim(),
+        businessName: quoteForm.businessName.trim(),
+        phone: quoteForm.phone.trim(),
+        stateName: quoteForm.cityPin.trim() || 'India',
+        weeklyVolume: quoteForm.weeklyVolume,
+        message: `[Ref: ${refCode}] Custom 15+ kg/week chain quote request`,
+      });
+    } catch {
+      setQuoteError(
+        'Network error while submitting your request. Your form details were kept — please try again.'
+      );
+    } finally {
+      setQuoteSubmitting(false);
     }
-    void sendInquiryAlertEmail({
-      inquiryType: 'B2B 15+ kg/week Chain Quote',
-      name: quoteForm.businessName.trim(),
-      businessName: quoteForm.businessName.trim(),
-      phone: quoteForm.phone.trim(),
-      stateName: quoteForm.cityPin.trim() || 'India',
-      weeklyVolume: quoteForm.weeklyVolume,
-      message: 'Custom 15+ kg/week chain quote request',
-    });
-    setQuoteSubmitted(true);
-    showToast('Custom farm rate request received — B2B desk will call within 2 hrs');
   };
 
   const enterpriseWhatsappUrl = useMemo(() => {
     const msg = [
-      'Hi Utkal Greens Enterprise B2B Desk,',
+      'Hi Utkal Microgreens Enterprise B2B Desk,',
+      quoteRef ? `Reference: ${quoteRef}` : null,
       `Business: ${quoteForm.businessName || 'Commercial Kitchen / Chain'}`,
       `City & PIN: ${quoteForm.cityPin || 'India'}`,
       `Estimated Weekly Volume: ${quoteForm.weeklyVolume}`,
       `Contact Phone: ${quoteForm.phone || '—'}`,
       'Please share custom 15+ kg/week farm rate sheet & tray reservation terms.',
-    ].join('\n');
+    ]
+      .filter(Boolean)
+      .join('\n');
     return `https://wa.me/${WHATSAPP_B2B_PHONE}?text=${encodeURIComponent(msg)}`;
-  }, [quoteForm]);
+  }, [quoteForm, quoteRef]);
 
   return (
     <div className="bg-paper">
@@ -466,7 +444,7 @@ export function GymsKitchensPage() {
               <div>
                 <p className="font-bold text-ink text-sm">5:00 AM Dry Cut</p>
                 <p className="mt-0.5 text-xs text-muted leading-relaxed">
-                  Harvested dry above root line. Plate or blend straight from the punnet.
+                  Harvested dry above root line. Store dry, rinse gently right before plating or blending.
                 </p>
               </div>
             </div>
@@ -1138,7 +1116,7 @@ export function GymsKitchensPage() {
               </h3>
               <p className="mt-1.5 text-xs text-muted leading-relaxed">
                 Grown on clean food-grade coco-peat with RO water and cut dry above
-                the root line. Open the punnet and plate directly during rush hour.
+                the root line. Store dry and give a quick cool-water rinse right before plating.
               </p>
             </div>
 
@@ -1291,12 +1269,17 @@ export function GymsKitchensPage() {
                     />
                     <div>
                       <p className="font-bold text-sm text-ink">
-                        Rate sheet request logged for {quoteForm.businessName}
+                        Rate sheet request recorded for {quoteForm.businessName}
                       </p>
+                      {quoteRef && (
+                        <p className="mt-1 text-xs font-mono font-semibold text-forest">
+                          Reference: {quoteRef}
+                        </p>
+                      )}
                       <p className="mt-1 text-xs text-muted leading-relaxed">
                         Our commercial supply desk will reach out on{' '}
                         <strong className="text-ink">{quoteForm.phone}</strong> within
-                        2 business hours. Need it sooner?
+                        2 business hours (Mon–Sat, 7 AM – 7 PM IST). Need it sooner?
                       </p>
                     </div>
                   </div>
@@ -1420,11 +1403,23 @@ export function GymsKitchensPage() {
                     />
                   </div>
 
+                  {quoteError && (
+                    <p
+                      role="alert"
+                      className="text-xs font-semibold text-terracotta bg-terracotta-soft border border-terracotta/25 rounded-lg px-3 py-2.5"
+                    >
+                      {quoteError}
+                    </p>
+                  )}
+
                   <button
                     type="submit"
-                    className="w-full min-h-[52px] px-6 rounded-xl bg-forest hover:bg-forest-dark text-white font-bold text-sm sm:text-base shadow-sm active:scale-[0.98] transition-all cursor-pointer"
+                    disabled={quoteSubmitting}
+                    className="w-full min-h-[52px] px-6 rounded-xl bg-forest hover:bg-forest-dark disabled:opacity-60 text-white font-bold text-sm sm:text-base shadow-sm active:scale-[0.98] transition-all cursor-pointer"
                   >
-                    Request Custom Farm Rate Sheet
+                    {quoteSubmitting
+                      ? 'Recording your request…'
+                      : 'Request Custom Farm Rate Sheet'}
                   </button>
                 </form>
               )}

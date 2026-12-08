@@ -27,8 +27,10 @@ import {
   FlavourProfile,
   formatINR,
 } from '../data/products';
+import { BRAND_PROMISES } from '../data/policies';
 import { ProductCard } from '../components/ProductCard';
 import { HomeCarousel } from '../components/HomeCarousel';
+import { usePageMeta } from '../hooks/usePageMeta';
 import {
   WmContainer,
   WmSection,
@@ -118,12 +120,12 @@ const FLAVOUR_PAIRINGS: Array<{
 
 const FAQS = [
   {
-    q: 'How long do Utkal Greens stay fresh after delivery?',
-    a: 'Most varieties stay crisp for 6 to 10 days when refrigerated at 2°C–4°C inside our breathable punnets. Keep them dry until just before serving.',
+    q: 'How long do Utkal Microgreens stay fresh after delivery?',
+    a: 'Most varieties stay crisp for 6 to 10 days when refrigerated at 2°C–4°C inside our breathable punnets. Keep them dry in the fridge until just before serving.',
   },
   {
-    q: 'Do I need to wash the micro-greens before eating or plating?',
-    a: 'All shoots are grown indoors in food-grade coco-peat with RO-filtered water and zero synthetic pesticides, then cut dry above the root line. A quick light rinse just before eating is optional.',
+    q: 'Do I need to rinse the microgreens before eating or plating?',
+    a: BRAND_PROMISES.preparationGuidance,
   },
   {
     q: 'How do they stay fresh during Indian summer heat?',
@@ -135,13 +137,20 @@ const FAQS = [
   },
   {
     q: 'What if a pack arrives wilted or damaged in transit?',
-    a: 'Share a quick photo within 12 hours of delivery on orders@utkalgreens.in and we will replace the pack in the very next harvest slot or refund it in full.',
+    a: BRAND_PROMISES.replacementSummary,
   },
 ];
 
 export function HomePage() {
   const { products, settings } = useCatalog();
   const { addItem, openDrawer } = useCart();
+
+  usePageMeta({
+    title: 'Fresh Microgreens in Bhubaneswar & Pan-India | Utkal Microgreens',
+    description:
+      'Order fresh cut-to-order microgreens from Utkal Microgreens in Bhubaneswar, Odisha. Chilled 2°C–4°C delivery in 100 g, 500 g, and 1 kg packs for homes, gyms, cafés, and kitchens.',
+    canonicalPath: '/',
+  });
   const { pinCode: savedPin, deliveryInfo, updatePinCode } = useLocationPin();
   const { featuredHomeReviews } = useReviews();
 
@@ -619,8 +628,8 @@ export function HomePage() {
                   Washed Coco-Peat & RO Water
                 </p>
                 <p className="mt-1.5 text-xs text-muted leading-relaxed">
-                  Zero soil-borne grit or chemical sprays. Clean shoots ready straight
-                  from the punnet.
+                  Zero soil-borne grit or chemical sprays. Store dry and rinse
+                  gently right before serving.
                 </p>
               </div>
 
@@ -682,13 +691,20 @@ export function HomePage() {
           {featuredHomeReviews.length === 0 ? (
             <WmSurface className="p-6 sm:p-8 text-center max-w-2xl">
               <p className="font-semibold text-ink text-base">
-                Real customer reviews, curated by our farm team
+                Be the first to review today&apos;s harvest
               </p>
               <p className="mt-1.5 text-sm text-muted leading-relaxed">
-                We never publish fabricated testimonials. Verified reviews from
-                real orders appear here once approved and featured in our Admin
-                Dashboard.
+                We only publish reviews from real Utkal Microgreens customers.
+                Tried a punnet? Open any variety page to share your tasting note
+                and photo.
               </p>
+              <Link
+                to="/shop"
+                className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-forest hover:text-forest-dark"
+              >
+                <span>Browse varieties &amp; share a review</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </Link>
             </WmSurface>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

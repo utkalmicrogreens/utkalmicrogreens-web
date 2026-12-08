@@ -1,29 +1,59 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { MicrogreenProduct, PackSize } from '../data/products';
+import {
+  calculateCartPricing,
+  CartItem,
+  CartPricingSummary,
+  FREE_DELIVERY_THRESHOLD_INR,
+  getCartItemKey,
+  normalizeCadence,
+  normalizeOfferTag,
+  OfferTag,
+  PurchaseCadence,
+} from '../lib/pricing';
 import { useCatalog } from './CatalogContext';
 
-export const FREE_DELIVERY_THRESHOLD_INR = 999;
+export { FREE_DELIVERY_THRESHOLD_INR };
+export type { CartItem, OfferTag, PurchaseCadence };
 
-export interface CartItem {
-  productId: string;
-  packSize: PackSize;
-  quantity: number;
+export interface AddCartItemOptions {
+  cadence?: PurchaseCadence;
+  offerTag?: OfferTag;
 }
 
 interface CartContextValue {
   items: CartItem[];
+  pricing: CartPricingSummary;
   totalCount: number;
   subtotalINR: number;
   drawerOpen: boolean;
   lastAddedAt: number;
   openDrawer: () => void;
   closeDrawer: () => void;
-  addItem: (productId: string, packSize: PackSize, quantity?: number) => void;
-  updateQuantity: (productId: string, packSize: PackSize, quantity: number) => void;
-  removeItem: (productId: string, packSize: PackSize) => void;
+  addItem: (
+    productId: string,
+    packSize: PackSize,
+    quantity?: number,
+    options?: AddCartItemOptions
+  ) => void;
+  updateQuantity: (
+    productId: string,
+    packSize: PackSize,
+    quantity: number,
+    options?: AddCartItemOptions
+  ) => void;
+  removeItem: (
+    productId: string,
+    packSize: PackSize,
+    options?: AddCartItemOptions
+  ) => void;
   clearCart: () => void;
   getProduct: (productId: string) => MicrogreenProduct | undefined;
-  getItemQuantity: (productId: string, packSize: PackSize) => number;
+  getItemQuantity: (
+    productId: string,
+    packSize: PackSize,
+    options?: AddCartItemOptions
+  ) => number;
 }
 
 const STORAGE_KEY = 'utkal-greens-cart-v1';
@@ -40,7 +70,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return [];
       const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : [];
+      if (!Array.isArray(parsed)) return [];
+      return parsed.map((item: CartItem) => ({
+        productId: item.productId,
+        packSize: item.packSize,
+        quantity: item.quantity,
+        cadence: normalizeCadence(item.cadence),
+        offerTag: normalizeOfferTag(item.offerTag),
+      }));
     } catch {
       return [];
     }
@@ -60,50 +97,93 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const getProduct = (productId: string) =>
     products.find((p) => p.id === productId);
 
-  const getItemQuantity = (productId: string, packSize: PackSize) => {
+  const getItemQuantity = (
+    productId: string,
+    packSize: PackSize,
+    options?: AddCartItemOptions
+  ) => {
+    const targetKey = getCartItemKey(
+      productId,
+      packSize,
+      options?.cadence,
+      options?.offerTag
+    );
     const found = items.find(
-      (i) => i.productId === productId && i.packSize === packSize
+      (i) =>
+        getCartItemKey(i.productId, i.packSize, i.cadence, i.offerTag) ===
+        targetKey
     );
     return found ? found.quantity : 0;
   };
 
-  const addItem = (productId: string, packSize: PackSize, quantity = 1) => {
+  const addItem = (
+    productId: string,
+    packSize: PackSize,
+    quantity = 1,
+    options?: AddCartItemOptions
+  ) => {
+    const cadence = normalizeCadence(options?.cadence);
+    const offerTag = normalizeOfferTag(options?.offerTag);
+    const targetKey = getCartItemKey(productId, packSize, cadence, offerTag);
+
     setItems((prev) => {
       const idx = prev.findIndex(
-        (i) => i.productId === productId && i.packSize === packSize
+        (i) =>
+          getCartItemKey(i.productId, i.packSize, i.cadence, i.offerTag) ===
+          targetKey
       );
       if (idx >= 0) {
         const next = [...prev];
         next[idx] = { ...next[idx], quantity: next[idx].quantity + quantity };
         return next;
       }
-      return [...prev, { productId, packSize, quantity }];
+      return [...prev, { productId, packSize, quantity, cadence, offerTag }];
     });
     setLastAddedAt(Date.now());
+  };
+
+  const removeItem = (
+    productId: string,
+    packSize: PackSize,
+    options?: AddCartItemOptions
+  ) => {
+    const targetKey = getCartItemKey(
+      productId,
+      packSize,
+      options?.cadence,
+      options?.offerTag
+    );
+    setItems((prev) =>
+      prev.filter(
+        (i) =>
+          getCartItemKey(i.productId, i.packSize, i.cadence, i.offerTag) !==
+          targetKey
+      )
+    );
   };
 
   const updateQuantity = (
     productId: string,
     packSize: PackSize,
-    quantity: number
+    quantity: number,
+    options?: AddCartItemOptions
   ) => {
     if (quantity <= 0) {
-      removeItem(productId, packSize);
+      removeItem(productId, packSize, options);
       return;
     }
+    const targetKey = getCartItemKey(
+      productId,
+      packSize,
+      options?.cadence,
+      options?.offerTag
+    );
     setItems((prev) =>
       prev.map((i) =>
-        i.productId === productId && i.packSize === packSize
+        getCartItemKey(i.productId, i.packSize, i.cadence, i.offerTag) ===
+        targetKey
           ? { ...i, quantity }
           : i
-      )
-    );
-  };
-
-  const removeItem = (productId: string, packSize: PackSize) => {
-    setItems((prev) =>
-      prev.filter(
-        (i) => !(i.productId === productId && i.packSize === packSize)
       )
     );
   };
@@ -112,18 +192,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const totalCount = items.reduce((sum, i) => sum + i.quantity, 0);
 
-  const subtotalINR = items.reduce((sum, item) => {
-    const product = getProduct(item.productId);
-    if (!product) return sum;
-    return sum + product.prices[item.packSize] * item.quantity;
-  }, 0);
+  const pricing = useMemo(
+    () => calculateCartPricing(items, products),
+    [items, products]
+  );
 
   return (
     <CartContext.Provider
       value={{
         items,
+        pricing,
         totalCount,
-        subtotalINR,
+        subtotalINR: pricing.subtotalINR,
         drawerOpen,
         lastAddedAt,
         openDrawer,
@@ -144,7 +224,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 export function useCart() {
   const ctx = useContext(CartContext);
   if (!ctx) {
-    throw new Error('useCart must be used within an CartProvider');
+    throw new Error('useCart must be used within a CartProvider');
   }
   return ctx;
 }

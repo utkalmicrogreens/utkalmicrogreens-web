@@ -24,6 +24,7 @@ import { useShopPreferences } from '../context/ShopPreferencesContext';
 import { ProductCard } from '../components/ProductCard';
 import { QuickViewModal } from '../components/QuickViewModal';
 import { CompareModal, CompareTray } from '../components/CompareModal';
+import { usePageMeta } from '../hooks/usePageMeta';
 import { WmContainer, WmSurface } from '../components/ui/WatermelonContainer';
 
 type SortOption =
@@ -83,6 +84,12 @@ function parseMaxNumber(text: string): number {
 
 export function ShopPage() {
   const { products } = useCatalog();
+  usePageMeta({
+    title: 'Shop Fresh Cut-to-Order Microgreens | Utkal Microgreens',
+    description:
+      'Shop 8 varieties of fresh indoor microgreens in 100 g trial punnets, 500 g kitchen packs, and 1 kg bulk trays. Cut dry in Bhubaneswar and dispatched chilled.',
+    canonicalPath: '/shop',
+  });
   const { wishlist, recentlyViewed } = useShopPreferences();
   const [searchParams] = useSearchParams();
 
@@ -651,27 +658,20 @@ export function ShopPage() {
         )}
       </WmContainer>
 
-      {/* Mobile Bottom Sheet Filter Drawer */}
-      <div
-        className={`md:hidden fixed inset-0 z-50 transition-opacity duration-200 ${
-          mobileFilterOpen
-            ? 'opacity-100 pointer-events-auto'
-            : 'opacity-0 pointer-events-none'
-        }`}
-        aria-hidden={!mobileFilterOpen}
-      >
-        <div
-          onClick={() => setMobileFilterOpen(false)}
-          className="absolute inset-0 bg-ink/40 backdrop-blur-[1px]"
-        />
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Filter varieties"
-          className={`absolute inset-x-0 bottom-0 max-h-[85vh] bg-paper rounded-t-2xl border-t border-line shadow-2xl flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-            mobileFilterOpen ? 'translate-y-0' : 'translate-y-full'
-          }`}
-        >
+      {/* Mobile Bottom Sheet Filter Drawer (unmounted when closed so no hidden focusable controls remain) */}
+      {mobileFilterOpen && (
+        <div className="md:hidden fixed inset-0 z-50">
+          <div
+            onClick={() => setMobileFilterOpen(false)}
+            aria-hidden="true"
+            className="absolute inset-0 bg-ink/40 backdrop-blur-[1px]"
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Filter varieties"
+            className="absolute inset-x-0 bottom-0 max-h-[85vh] bg-paper rounded-t-2xl border-t border-line shadow-2xl flex flex-col"
+          >
           <div className="px-5 py-4 bg-surface border-b border-line rounded-t-2xl flex items-center justify-between">
             <h2 className="text-base font-semibold text-ink">Filter Varieties</h2>
             <button
@@ -787,6 +787,7 @@ export function ShopPage() {
           </div>
         </div>
       </div>
+      )}
       <QuickViewModal
         product={quickViewProduct}
         initialPack={globalPack}

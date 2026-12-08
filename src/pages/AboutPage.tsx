@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, Check, MapPin, MessageCircle, X } from 'lucide-react';
+import { usePageMeta } from '../hooks/usePageMeta';
 import { WmContainer, WmSurface } from '../components/ui/WatermelonContainer';
 import {
   ColdChainBoxIcon,
@@ -33,7 +34,7 @@ const FARM_SPECS = [
 ] as const;
 
 const ALWAYS_DO = [
-  'Harvest completely dry above the coco-peat root line so shoots never need washing or trimming.',
+  'Harvest completely dry above the coco-peat root line so shoots stay crisp in transit—just give them a gentle cool-water rinse before serving.',
   'Print the exact harvest batch date on every 100 g home punnet and 500 g / 1 kg commercial pack.',
   'Pre-chill every tray to 3°C before sealing inside insulated, gel-packed cold-chain crates.',
   'Stand behind every dispatch with a 6-hour photo replacement SLA and clean 0% GST invoices.',
@@ -70,13 +71,19 @@ const TEAM_MEMBERS = [
     role: 'Marketing Executive',
     name: 'Salin Swain',
     focus: 'Brand Growth, Cafés & Community',
-    bio: 'Connects Utkal Greens with specialty cafés, fitness studios, and daily home smoothie drinkers across Odisha and India.',
+    bio: 'Connects Utkal Microgreens with specialty cafés, fitness studios, and daily home smoothie drinkers across Odisha and India.',
     image: '/images/team/cofounder.jpg',
     badgeClass: 'bg-haldi-soft text-haldi',
   },
 ] as const;
 
 export function AboutPage() {
+  usePageMeta({
+    title: 'About Our Bhubaneswar Indoor Microgreens Farm | Utkal Microgreens',
+    description:
+      'Meet the Bhubaneswar team behind Utkal Microgreens. Indoor coco-peat trays, RO water, 5:00 AM dry-cut harvests, and 2°C–4°C chilled dispatch.',
+    canonicalPath: '/about',
+  });
   return (
     <div className="bg-paper">
       {/* 1. EDITORIAL ORIGIN HERO + REAL FARM FACILITY VISUAL */}
@@ -95,7 +102,7 @@ export function AboutPage() {
 
               <div className="mt-5 space-y-4 text-base text-muted leading-relaxed max-w-2xl">
                 <p className="text-ink font-medium">
-                  Utkal Greens started with a simple frustration: raw micro-greens
+                  Utkal Microgreens started with a simple frustration: raw microgreens
                   are eaten uncooked, yet almost every pack sold in India arrived
                   warm, wet-washed, muddy at the roots, or days past harvest.
                 </p>

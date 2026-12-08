@@ -23,6 +23,8 @@ export interface OrderLineItem {
   packSize: PackSize;
   quantity: number;
   unitPriceINR: number;
+  cadence?: 'one-time' | 'weekly' | 'twice-weekly';
+  offerBadge?: string;
 }
 
 export interface B2BOrder {
