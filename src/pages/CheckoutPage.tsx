@@ -18,6 +18,7 @@ import { useCatalog } from '../context/CatalogContext';
 import { useLocationPin } from '../context/LocationContext';
 import { OrderType, useOrders } from '../context/OrdersContext';
 import { sendOrderConfirmationEmail } from '../lib/emailService';
+import { validateEmail } from '../lib/emailValidator';
 import { PaymentBadges } from '../components/icons/PaymentBadges';
 import { WmContainer, WmSurface } from '../components/ui/WatermelonContainer';
 
@@ -79,8 +80,8 @@ export function CheckoutPage() {
   const phoneDigits = phone.replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
   const isPhoneValid = /^[6-9]\d{9}$/.test(phoneDigits);
   const isPinValid = /^[1-8]\d{5}$/.test(pinCode.trim());
-  const isEmailValid =
-    email.trim().length > 0 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const emailCheck = email.trim() ? validateEmail(email) : null;
+  const isEmailValid = Boolean(emailCheck?.valid && !emailCheck.suggestion);
   const isGstinValid = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(
     gstin.trim()
   );
@@ -275,6 +276,14 @@ export function CheckoutPage() {
     if (isBulk && !businessName.trim()) {
       setError('Please enter your business name for a Bulk / B2B order.');
       return;
+    }
+
+    if (email.trim()) {
+      const check = validateEmail(email);
+      if (!check.valid) {
+        setError(check.error || 'Please enter a valid email address.');
+        return;
+      }
     }
 
     if (!/^\d{6}$/.test(pinCode.trim())) {

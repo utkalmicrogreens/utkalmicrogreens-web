@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
+  AlertTriangle,
   ArrowRight,
   Building2,
+  Check,
   Eye,
   EyeOff,
   Loader2,
@@ -18,6 +20,7 @@ import {
 import { useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
 import { PackSize } from '../data/products';
+import { validateEmail } from '../lib/emailValidator';
 import { WmContainer, WmSurface } from '../components/ui/WatermelonContainer';
 
 interface PendingCartItem {
@@ -59,6 +62,11 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [emailTouched, setEmailTouched] = useState(false);
+
+  const emailCheck = email.trim()
+    ? validateEmail(email, { isPublicSignup: mode === 'signup' })
+    : null;
 
   const completeRedirect = (role: UserRole) => {
     // Automatically check verified Supabase role on EVERY sign-in:
@@ -81,6 +89,13 @@ export function LoginPage() {
     e.preventDefault();
     setError('');
     setNotice('');
+    setEmailTouched(true);
+
+    const check = validateEmail(email, { isPublicSignup: mode === 'signup' });
+    if (!check.valid) {
+      setError(check.error || 'Please enter a valid email address.');
+      return;
+    }
 
     if (mode === 'signup') {
       if (accountKind === 'personal' && !fullName.trim()) {
@@ -313,7 +328,7 @@ export function LoginPage() {
                 </div>
               )}
 
-              {/* Email / Username Input */}
+              {/* Email / Username Input with Live Lightweight Validator & Typo Alert */}
               <div>
                 <label
                   htmlFor="d2c-email"
@@ -321,21 +336,68 @@ export function LoginPage() {
                 >
                   Email Address *
                 </label>
-                <input
-                  id="d2c-email"
-                  name="email"
-                  type="email"
-                  required
-                  autoFocus
-                  autoComplete="username"
-                  value={email}
-                  onChange={(e) => {
-                    setEmail(e.target.value);
-                    if (error) setError('');
-                  }}
-                  placeholder="you@example.com"
-                  className="w-full min-h-[48px] bg-paper border border-line rounded-xl px-3.5 text-sm text-ink placeholder:text-muted/70 focus:outline-none focus:border-forest"
-                />
+                <div className="relative">
+                  <input
+                    id="d2c-email"
+                    name="email"
+                    type="email"
+                    required
+                    autoFocus
+                    autoComplete="username"
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (error) setError('');
+                    }}
+                    onBlur={() => setEmailTouched(true)}
+                    placeholder="you@example.com"
+                    className={`w-full min-h-[48px] bg-paper border rounded-xl pl-3.5 pr-10 text-sm text-ink placeholder:text-muted/70 focus:outline-none ${
+                      emailTouched && emailCheck && !emailCheck.valid
+                        ? 'border-terracotta'
+                        : 'border-line focus:border-forest'
+                    }`}
+                  />
+                  {emailCheck?.valid && !emailCheck.suggestion && (
+                    <Check
+                      className="w-4 h-4 text-forest absolute right-3.5 top-1/2 -translate-y-1/2 ug-badge-pop"
+                      aria-label="Valid email"
+                    />
+                  )}
+                </div>
+
+                {/* Inline Validation Error Alert (on blur) */}
+                {emailTouched && emailCheck && !emailCheck.valid && !error && (
+                  <p
+                    role="alert"
+                    className="mt-1.5 text-xs font-semibold text-terracotta flex items-start gap-1.5"
+                  >
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>{emailCheck.error}</span>
+                  </p>
+                )}
+
+                {/* 1-Click Typo Suggestion Alert (e.g. gmial.com -> gmail.com) */}
+                {emailCheck?.suggestion && (
+                  <div
+                    role="status"
+                    className="mt-2 rounded-lg bg-haldi-soft/80 border border-haldi/30 px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                  >
+                    <span className="text-ink">
+                      Did you mean{' '}
+                      <strong className="text-forest">{emailCheck.suggestion}</strong>?
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEmail(emailCheck.suggestion!);
+                        setError('');
+                      }}
+                      className="px-2.5 py-1 rounded-md bg-forest text-white font-bold text-[11px] shrink-0 cursor-pointer hover:bg-forest-dark"
+                    >
+                      Fix it
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Password Input with Show/Hide Toggle */}

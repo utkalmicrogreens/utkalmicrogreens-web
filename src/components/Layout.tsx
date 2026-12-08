@@ -38,6 +38,7 @@ import { LiveOrderAlertBanner } from './admin/LiveOrderAlertBanner';
 import { ScrollToTopButton } from './ScrollToTopButton';
 import { PaymentBadges } from './icons/PaymentBadges';
 import { WmContainer } from './ui/WatermelonContainer';
+import utkalLogo from '../assets/utkal-logo.jpg';
 
 const CATEGORY_STRIP_LINKS = [
   { to: '/', label: 'Home' },
@@ -258,9 +259,9 @@ export function Layout() {
               className="inline-flex items-center shrink-0"
             >
               <img
-                src="/images/utkal-logo.webp"
-                alt="Utkal Greens"
-                className="h-8 w-auto object-contain block mix-blend-multiply"
+                src={utkalLogo}
+                alt="Utkal Microgreens"
+                className="h-10 w-auto object-contain block mix-blend-multiply"
               />
             </Link>
 
@@ -431,9 +432,9 @@ export function Layout() {
               className="inline-flex items-center shrink-0 transition-opacity duration-150 hover:opacity-85"
             >
               <img
-                src="/images/utkal-logo.webp"
-                alt="Utkal Greens"
-                className="h-10 w-auto object-contain block mix-blend-multiply"
+                src={utkalLogo}
+                alt="Utkal Microgreens"
+                className="h-12 w-auto object-contain block mix-blend-multiply"
               />
             </Link>
 
@@ -657,34 +658,33 @@ export function Layout() {
             </Link>
 
             {user ? (
-              <div className="flex items-center gap-2 h-10 border border-line bg-surface rounded-lg px-3 text-xs">
-                {isStaffRole(user.role) ? (
+              <div className="flex items-center gap-1.5">
+                {isStaffRole(user.role) && (
                   <Link
                     to="/admin"
-                    className="inline-flex items-center gap-1.5 font-semibold text-haldi hover:underline"
+                    className="inline-flex items-center gap-1.5 h-10 px-3 rounded-xl bg-haldi-soft border border-haldi/35 text-haldi hover:bg-haldi hover:text-white text-xs font-bold transition-colors whitespace-nowrap"
                   >
-                    <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span className="max-w-[90px] truncate">
-                      {ROLE_META[user.role].shortLabel}
-                    </span>
+                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Admin ({ROLE_META[user.role].shortLabel})</span>
                   </Link>
-                ) : (
+                )}
+                <div className="flex items-center gap-2 h-10 border border-line bg-surface rounded-xl px-3 text-xs">
                   <div className="leading-tight">
                     <span className="block text-[10px] text-muted">Hello,</span>
                     <span className="font-semibold text-ink max-w-[95px] truncate block">
                       {user.businessName}
                     </span>
                   </div>
-                )}
-                <button
-                  type="button"
-                  onClick={logout}
-                  title="Sign out"
-                  aria-label="Sign out"
-                  className="text-muted hover:text-terracotta transition-colors cursor-pointer ml-0.5"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                </button>
+                  <button
+                    type="button"
+                    onClick={logout}
+                    title="Sign out"
+                    aria-label="Sign out"
+                    className="text-muted hover:text-terracotta transition-colors cursor-pointer ml-0.5"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             ) : (
               <Link
@@ -843,9 +843,9 @@ export function Layout() {
               aria-label="Utkal Greens — Go to home"
             >
               <img
-                src="/images/utkal-logo.webp"
-                alt="Utkal Greens"
-                className="h-12 w-auto object-contain block mix-blend-multiply"
+                src={utkalLogo}
+                alt="Utkal Microgreens"
+                className="h-16 w-auto object-contain block mix-blend-multiply"
                 loading="lazy"
               />
             </Link>
@@ -880,6 +880,17 @@ export function Layout() {
                   </Link>
                 </li>
               ))}
+              {isStaffRole(user?.role) && (
+                <li>
+                  <Link
+                    to="/admin"
+                    className="inline-flex items-center gap-1.5 text-haldi font-bold hover:underline underline-offset-4"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Admin Dashboard ({ROLE_META[user.role].shortLabel})</span>
+                  </Link>
+                </li>
+              )}
             </ul>
           </div>
 
