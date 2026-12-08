@@ -40,26 +40,16 @@ import { PaymentBadges } from './icons/PaymentBadges';
 import { WmContainer } from './ui/WatermelonContainer';
 import utkalLogo from '../assets/utkal-logo.jpg';
 
-const CATEGORY_STRIP_LINKS = [
-  { to: '/', label: 'Home' },
-  { to: '/shop', label: 'All Varieties' },
-  { to: '/shop?pack=100g', label: '100 g Trial' },
-  { to: '/shop?buyer=Gyms+%26+Smoothies', label: 'Gyms & Smoothies' },
-  { to: '/shop?buyer=Caf%C3%A9s+%26+Plating', label: 'Cafés & Plating' },
-  { to: '/shop?buyer=Indian+Kitchens', label: 'Indian Kitchens' },
-  { to: '/gyms-and-kitchens', label: 'Bulk B2B' },
-];
-
-const INFO_NAV_LINKS = [
+const PRIMARY_NAV_LINKS: Array<{ to: string; label: string; badge?: string }> = [
+  { to: '/shop', label: 'Shop' },
+  { to: '/gyms-and-kitchens', label: 'Bulk B2B', badge: '-22%' },
   { to: '/how-it-works', label: 'How It Works' },
   { to: '/about', label: 'About' },
-  { to: '/contact', label: 'Contact' },
 ];
 
 const MOBILE_NAV_LINKS = [
   { to: '/', label: 'Home' },
   { to: '/shop', label: 'Shop All Micro-Greens' },
-  { to: '/shop?pack=100g', label: '100 g Trial Packs' },
   { to: '/orders', label: 'My Orders & Tracking' },
   { to: '/gyms-and-kitchens', label: 'Bulk B2B & Weekly Supply' },
   { to: '/how-it-works', label: 'How It Works' },
@@ -92,7 +82,7 @@ export function Layout() {
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [headerQuery, setHeaderQuery] = useState('');
-  const [searchFocused, setSearchFocused] = useState(false);
+  const [spotlightOpen, setSpotlightOpen] = useState(false);
   const [mobileSearchFocused, setMobileSearchFocused] = useState(false);
   const [pinPopoverOpen, setPinPopoverOpen] = useState(false);
   const [pinDraft, setPinDraft] = useState(pinCode);
@@ -100,7 +90,6 @@ export function Layout() {
   const [alertEmail, setAlertEmail] = useState('');
   const [alertSubscribed, setAlertSubscribed] = useState(false);
 
-  const searchContainerRef = useRef<HTMLDivElement>(null);
   const desktopSearchInputRef = useRef<HTMLInputElement>(null);
   const mobileSearchRef = useRef<HTMLDivElement>(null);
   const pinContainerRef = useRef<HTMLDivElement>(null);
@@ -109,29 +98,47 @@ export function Layout() {
     setPinDraft(pinCode);
   }, [pinCode]);
 
-  // Press '/' anywhere (outside inputs) to jump straight to search
+  // Press '/' or Cmd/Ctrl+K anywhere (outside inputs) to open Desktop Spotlight Search; Escape closes it
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === 'Escape' && spotlightOpen) {
+        e.preventDefault();
+        setSpotlightOpen(false);
+        return;
+      }
+
+      const isSlash = e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey;
+      const isCmdK = e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey);
+      if (!isSlash && !isCmdK) return;
+
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
       if (
-        tag === 'INPUT' ||
-        tag === 'TEXTAREA' ||
-        tag === 'SELECT' ||
-        target?.isContentEditable
+        isSlash &&
+        (tag === 'INPUT' ||
+          tag === 'TEXTAREA' ||
+          tag === 'SELECT' ||
+          target?.isContentEditable)
       ) {
         return;
       }
-      if (desktopSearchInputRef.current && window.innerWidth >= 768) {
+      if (window.innerWidth >= 768) {
         e.preventDefault();
-        desktopSearchInputRef.current.focus();
-        setSearchFocused(true);
+        setPinPopoverOpen(false);
+        setSpotlightOpen(true);
       }
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [spotlightOpen]);
+
+  useEffect(() => {
+    if (spotlightOpen) {
+      requestAnimationFrame(() => {
+        desktopSearchInputRef.current?.focus();
+      });
+    }
+  }, [spotlightOpen]);
 
   const liveMatches = useMemo(() => {
     const q = headerQuery.trim();
@@ -144,12 +151,6 @@ export function Layout() {
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (
-        searchContainerRef.current &&
-        !searchContainerRef.current.contains(e.target as Node)
-      ) {
-        setSearchFocused(false);
-      }
       if (
         mobileSearchRef.current &&
         !mobileSearchRef.current.contains(e.target as Node)
@@ -170,7 +171,7 @@ export function Layout() {
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const q = headerQuery.trim();
-    setSearchFocused(false);
+    setSpotlightOpen(false);
     setMobileSearchFocused(false);
     setMobileOpen(false);
     navigate(q ? `/shop?q=${encodeURIComponent(q)}` : '/shop');
@@ -178,13 +179,13 @@ export function Layout() {
 
   const handleTrendingClick = (term: string) => {
     setHeaderQuery(term);
-    setSearchFocused(false);
+    setSpotlightOpen(false);
     setMobileSearchFocused(false);
     navigate(`/shop?q=${encodeURIComponent(term)}`);
   };
 
   const handleSelectProduct = (slug: string) => {
-    setSearchFocused(false);
+    setSpotlightOpen(false);
     setMobileSearchFocused(false);
     setHeaderQuery('');
     navigate(`/product/${slug}`);
@@ -421,10 +422,10 @@ export function Layout() {
           </div>
         </div>
 
-        {/* DESKTOP & TABLET HEADER (>= md) */}
-        <WmContainer className="hidden md:flex py-2.5 items-center justify-between gap-4">
-          {/* Left: Logo + Deliver-to-PIN */}
-          <div className="flex items-center gap-3 lg:gap-4 shrink-0">
+        {/* DESKTOP & TABLET HEADER (>= md): Gen-Z D2C Single-Row Floating Pill Header */}
+        <WmContainer className="hidden md:flex py-2.5 items-center justify-between gap-2 lg:gap-4">
+          {/* Left: Official Logo + Compact PIN Chip */}
+          <div className="flex items-center gap-2 lg:gap-3 shrink-0">
             <Link
               to="/"
               onClick={handleLogoClick}
@@ -434,7 +435,7 @@ export function Layout() {
               <img
                 src={utkalLogo}
                 alt="Utkal Microgreens"
-                className="h-12 w-auto object-contain block mix-blend-multiply"
+                className="h-11 lg:h-12 w-auto object-contain block mix-blend-multiply"
               />
             </Link>
 
@@ -446,26 +447,27 @@ export function Layout() {
                   setPinError('');
                 }}
                 aria-expanded={pinPopoverOpen}
-                className="flex items-center gap-1.5 h-10 px-2.5 rounded-lg border border-transparent hover:border-line hover:bg-surface transition-colors text-left cursor-pointer"
+                aria-label="Change delivery PIN code"
+                className="inline-flex items-center gap-1.5 h-9 px-2.5 lg:px-3 rounded-full bg-surface border border-line hover:border-forest transition-colors text-left cursor-pointer"
               >
-                <MapPin className="w-4 h-4 text-forest shrink-0" aria-hidden="true" />
-                <div className="leading-tight">
-                  <span className="block text-[10px] font-medium text-muted">
-                    Deliver to
-                  </span>
-                  <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-ink tabular-nums">
-                    <span>
-                      {deliveryInfo?.ok
-                        ? `${deliveryInfo.pinCode} · ${deliveryInfo.etaShort}`
-                        : 'Select PIN'}
-                    </span>
-                    <ChevronDown className="w-3 h-3 text-muted" aria-hidden="true" />
-                  </span>
-                </div>
+                <MapPin className="w-3.5 h-3.5 text-forest shrink-0" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink tabular-nums whitespace-nowrap">
+                  {deliveryInfo?.ok ? (
+                    <>
+                      <span>{deliveryInfo.pinCode}</span>
+                      <span className="hidden lg:inline text-muted font-medium">
+                        · {deliveryInfo.etaShort}
+                      </span>
+                    </>
+                  ) : (
+                    <span>Set PIN</span>
+                  )}
+                </span>
+                <ChevronDown className="w-3 h-3 text-muted shrink-0" aria-hidden="true" />
               </button>
 
               {pinPopoverOpen && (
-                <div className="absolute left-0 mt-2 w-72 bg-surface border border-line rounded-xl shadow-[0_14px_34px_rgba(26,31,28,0.14)] p-4 z-40">
+                <div className="absolute left-0 mt-2 w-72 bg-surface border border-line rounded-2xl shadow-[0_14px_34px_rgba(26,31,28,0.14)] p-4 z-40">
                   <p className="text-xs font-semibold text-ink mb-1">
                     Choose your delivery PIN code
                   </p>
@@ -511,139 +513,80 @@ export function Layout() {
             </div>
           </div>
 
-          {/* Center: Dominant Marketplace Search Bar */}
-          <div ref={searchContainerRef} className="flex-1 max-w-2xl relative">
-            <form
-              onSubmit={handleSearchSubmit}
-              className="flex items-stretch h-10 rounded-lg border border-line bg-surface focus-within:border-forest overflow-hidden transition-colors"
-              role="search"
-            >
-              <div className="relative flex-1 flex items-center">
-                <Search
-                  className="w-4 h-4 text-muted absolute left-3.5 pointer-events-none"
-                  aria-hidden="true"
-                />
-                <input
-                  ref={desktopSearchInputRef}
-                  type="search"
-                  value={headerQuery}
-                  onFocus={() => setSearchFocused(true)}
-                  onChange={(e) => {
-                    setHeaderQuery(e.target.value);
-                    setSearchFocused(true);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Escape') {
-                      setSearchFocused(false);
-                      desktopSearchInputRef.current?.blur();
-                    }
-                  }}
-                  placeholder="Search broccoli, mooli, methi, rai..."
-                  aria-label="Search micro-greens"
-                  className="w-full bg-transparent pl-10 pr-9 text-sm text-ink placeholder:text-muted/70 focus:outline-none"
-                />
-                {!searchFocused && !headerQuery && (
-                  <kbd
-                    aria-hidden="true"
-                    title="Press / to search"
-                    className="hidden lg:inline-flex items-center justify-center absolute right-2.5 px-1.5 py-0.5 text-[11px] font-mono font-semibold text-muted bg-paper border border-line rounded pointer-events-none"
-                  >
-                    /
-                  </kbd>
-                )}
-              </div>
-              <button
-                type="submit"
-                aria-label="Submit search"
-                className="px-4 bg-forest hover:bg-forest-dark text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
-              >
-                Search
-              </button>
-            </form>
-
-            {searchFocused && (
-              <div className="absolute inset-x-0 mt-2 bg-surface border border-line rounded-xl shadow-[0_14px_36px_rgba(26,31,28,0.14)] overflow-hidden z-40">
-                {headerQuery.trim().length === 0 ? (
-                  <div className="p-4">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-muted flex items-center gap-1.5 mb-2.5">
-                      <TrendingUp className="w-3.5 h-3.5 text-forest" aria-hidden="true" />
-                      <span>Trending Searches</span>
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      {TRENDING_SEARCHES.map((term) => (
-                        <button
-                          key={term}
-                          type="button"
-                          onClick={() => handleTrendingClick(term)}
-                          className="px-3 py-1.5 rounded-full bg-paper border border-line hover:border-forest text-xs font-semibold text-ink hover:text-forest transition-colors cursor-pointer"
-                        >
-                          {term}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ) : liveMatches.length > 0 ? (
-                  <>
-                    <ul className="divide-y divide-line">
-                      {liveMatches.map((p) => (
-                        <li key={p.id}>
-                          <button
-                            type="button"
-                            onClick={() => handleSelectProduct(p.slug)}
-                            className="w-full flex items-center gap-3 p-3 text-left hover:bg-paper transition-colors cursor-pointer"
-                          >
-                            <img
-                              src={p.image}
-                              alt={p.name}
-                              className="w-11 h-11 rounded-md object-cover border border-line shrink-0"
-                            />
-                            <div className="min-w-0 flex-1">
-                              <p className="text-sm font-semibold text-ink truncate">
-                                {p.name}
-                              </p>
-                              <p className="text-xs text-muted truncate">
-                                {p.flavour} · {p.harvestDays}
-                              </p>
-                            </div>
-                            <span className="text-xs font-semibold text-forest tabular-nums shrink-0">
-                              From {formatINR(p.prices['100g'])}
-                            </span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                    <button
-                      type="button"
-                      onClick={handleSearchSubmit}
-                      className="w-full py-2.5 px-3 bg-stone/70 hover:bg-stone text-xs font-semibold text-forest flex items-center justify-center gap-1.5 border-t border-line transition-colors cursor-pointer"
+          {/* Center: Floating Tactile Gen-Z Nav Pill */}
+          <nav
+            aria-label="Primary navigation"
+            className="inline-flex items-center gap-0.5 lg:gap-1 p-1 rounded-full bg-surface border border-line shadow-[0_2px_10px_rgba(26,31,28,0.04)]"
+          >
+            {PRIMARY_NAV_LINKS.map((item) => {
+              const isActive =
+                item.to === '/shop'
+                  ? location.pathname === '/shop' ||
+                    location.pathname.startsWith('/product/')
+                  : location.pathname === item.to;
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`inline-flex items-center gap-1.5 px-2.5 lg:px-3.5 xl:px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
+                    isActive
+                      ? 'bg-forest text-white shadow-[0_2px_8px_rgba(27,67,50,0.22)]'
+                      : 'text-ink/85 hover:text-forest hover:bg-paper'
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  {item.badge && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none tabular-nums ${
+                        isActive
+                          ? 'bg-white/20 text-white'
+                          : 'bg-haldi-soft text-haldi'
+                      }`}
                     >
-                      <span>View all results for &ldquo;{headerQuery.trim()}&rdquo;</span>
-                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
-                  </>
-                ) : (
-                  <div className="p-4 text-center text-xs text-muted">
-                    No micro-greens matched &ldquo;{headerQuery.trim()}&rdquo;.
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+                      {item.badge}
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+          </nav>
 
-          {/* Right: Orders + Saved + Account + Cart */}
-          <div className="flex items-center gap-1.5 xl:gap-2 shrink-0">
+          {/* Right: Spotlight Search + Saved + Orders + Staff Admin + Account + Bag */}
+          <div className="flex items-center gap-1 lg:gap-1.5 xl:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setPinPopoverOpen(false);
+                setSpotlightOpen(true);
+              }}
+              aria-label="Search micro-greens (press /)"
+              title="Search micro-greens (/)"
+              className="inline-flex items-center gap-2 h-9 px-2.5 xl:px-3 rounded-full bg-surface border border-line hover:border-forest text-xs font-semibold text-muted hover:text-ink transition-colors cursor-pointer"
+            >
+              <Search className="w-3.5 h-3.5 text-forest shrink-0" aria-hidden="true" />
+              <span className="hidden xl:inline">Search</span>
+              <kbd
+                aria-hidden="true"
+                className="hidden xl:inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-mono font-semibold text-muted bg-paper border border-line rounded leading-none"
+              >
+                /
+              </kbd>
+            </button>
+
             <Link
               to="/orders"
-              className="hidden lg:inline-flex items-center gap-1.5 h-10 px-2.5 rounded-lg border border-transparent hover:border-line hover:bg-surface text-xs font-semibold text-ink transition-colors whitespace-nowrap"
+              className="hidden xl:inline-flex items-center gap-1.5 h-9 px-2.5 rounded-full border border-transparent hover:border-line hover:bg-surface text-xs font-semibold text-ink transition-colors whitespace-nowrap"
             >
-              <Package className="w-4 h-4 text-forest" aria-hidden="true" />
+              <Package className="w-3.5 h-3.5 text-forest" aria-hidden="true" />
               <span>Orders</span>
             </Link>
 
             <Link
               to="/shop?saved=1"
               aria-label={`Saved varieties (${wishlist.length})`}
-              className="inline-flex items-center gap-1.5 h-10 px-2.5 xl:px-3 rounded-lg border border-transparent hover:border-line hover:bg-surface text-xs font-semibold text-ink transition-colors"
+              title={`Saved (${wishlist.length})`}
+              className="inline-flex items-center gap-1 h-9 px-2.5 rounded-full border border-transparent hover:border-line hover:bg-surface text-xs font-semibold text-ink transition-colors"
             >
               <Heart
                 className={`w-4 h-4 ${
@@ -651,10 +594,11 @@ export function Layout() {
                 }`}
                 aria-hidden="true"
               />
-              <span className="hidden xl:inline">Saved</span>
-              <span className="tabular-nums text-muted xl:text-ink">
-                ({wishlist.length})
-              </span>
+              {wishlist.length > 0 && (
+                <span className="tabular-nums text-[11px] font-bold text-ink">
+                  {wishlist.length}
+                </span>
+              )}
             </Link>
 
             {user ? (
@@ -662,25 +606,25 @@ export function Layout() {
                 {isStaffRole(user.role) && (
                   <Link
                     to="/admin"
-                    className="inline-flex items-center gap-1.5 h-10 px-3 rounded-xl bg-haldi-soft border border-haldi/35 text-haldi hover:bg-haldi hover:text-white text-xs font-bold transition-colors whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 h-9 px-2.5 lg:px-3 rounded-full bg-haldi-soft border border-haldi/35 text-haldi hover:bg-haldi hover:text-white text-xs font-bold transition-colors whitespace-nowrap"
                   >
                     <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>Admin ({ROLE_META[user.role].shortLabel})</span>
+                    <span className="hidden lg:inline">
+                      Admin ({ROLE_META[user.role].shortLabel})
+                    </span>
+                    <span className="lg:hidden">Admin</span>
                   </Link>
                 )}
-                <div className="flex items-center gap-2 h-10 border border-line bg-surface rounded-xl px-3 text-xs">
-                  <div className="leading-tight">
-                    <span className="block text-[10px] text-muted">Hello,</span>
-                    <span className="font-semibold text-ink max-w-[95px] truncate block">
-                      {user.businessName}
-                    </span>
-                  </div>
+                <div className="flex items-center gap-1.5 h-9 border border-line bg-surface rounded-full px-3 text-xs">
+                  <span className="font-semibold text-ink max-w-[82px] truncate block">
+                    {user.businessName}
+                  </span>
                   <button
                     type="button"
                     onClick={logout}
                     title="Sign out"
                     aria-label="Sign out"
-                    className="text-muted hover:text-terracotta transition-colors cursor-pointer ml-0.5"
+                    className="text-muted hover:text-terracotta transition-colors cursor-pointer"
                   >
                     <LogOut className="w-3.5 h-3.5" />
                   </button>
@@ -689,7 +633,7 @@ export function Layout() {
             ) : (
               <Link
                 to="/login"
-                className="inline-flex items-center gap-1.5 h-10 border border-line bg-surface hover:border-forest text-ink text-xs font-semibold px-3.5 rounded-lg transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 h-9 border border-line bg-surface hover:border-forest text-ink text-xs font-semibold px-3 rounded-full transition-colors whitespace-nowrap"
               >
                 <User className="w-3.5 h-3.5 text-forest" aria-hidden="true" />
                 <span>Sign in</span>
@@ -700,7 +644,7 @@ export function Layout() {
               type="button"
               onClick={openDrawer}
               key={`cart-btn-${lastAddedAt}`}
-              className={`inline-flex items-center gap-2 h-10 px-3.5 rounded-xl transition-all whitespace-nowrap cursor-pointer active:scale-[0.98] ${
+              className={`inline-flex items-center gap-1.5 h-9 px-3 lg:px-3.5 rounded-full transition-all whitespace-nowrap cursor-pointer active:scale-[0.98] ${
                 totalCount > 0
                   ? 'bg-forest hover:bg-forest-dark text-white shadow-[0_4px_14px_rgba(27,67,50,0.22)]'
                   : 'bg-surface border border-line hover:border-forest text-ink'
@@ -713,7 +657,7 @@ export function Layout() {
                 }`}
                 aria-hidden="true"
               />
-              <span className="text-xs font-bold">Bag</span>
+              <span className="hidden lg:inline text-xs font-bold">Bag</span>
               {totalCount > 0 && (
                 <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-terracotta text-white text-[11px] font-bold inline-flex items-center justify-center tabular-nums">
                   {totalCount > 99 ? '99+' : totalCount}
@@ -722,50 +666,6 @@ export function Layout() {
             </button>
           </div>
         </WmContainer>
-
-        {/* Tier 2 (Desktop & Tablet >= md): Category Quick-Strip with Crisp Active Pill */}
-        <div className="hidden md:block bg-surface border-t border-line">
-          <WmContainer className="py-1.5 flex items-center justify-between gap-3">
-            <nav
-              className="flex items-center gap-1.5 lg:gap-2 xl:gap-3 overflow-x-auto no-scrollbar"
-              aria-label="Shop categories"
-            >
-              {CATEGORY_STRIP_LINKS.map((item) => {
-                const isActive = currentUrl === item.to;
-                return (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={`px-2.5 py-1 rounded-md text-xs font-semibold whitespace-nowrap transition-colors ${
-                      isActive
-                        ? 'bg-forest-soft text-forest'
-                        : 'text-ink/85 hover:bg-paper hover:text-forest'
-                    }`}
-                  >
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </nav>
-
-            <div className="hidden lg:flex items-center gap-4 shrink-0 text-xs">
-              {INFO_NAV_LINKS.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  className={({ isActive }) =>
-                    `font-medium transition-colors whitespace-nowrap ${
-                      isActive ? 'text-forest font-semibold' : 'text-muted hover:text-ink'
-                    }`
-                  }
-                >
-                  {item.label}
-                </NavLink>
-              ))}
-            </div>
-          </WmContainer>
-        </div>
 
         {/* Mobile Menu Drawer (Secondary Links & Account) */}
         {mobileOpen && (
@@ -826,6 +726,128 @@ export function Layout() {
           </nav>
         )}
       </header>
+
+      {/* Desktop Spotlight Search Modal (Triggered by Search pill, '/' or Cmd/Ctrl+K) */}
+      {spotlightOpen && (
+        <div
+          className="hidden md:flex fixed inset-0 z-50 bg-ink/40 backdrop-blur-xs items-start justify-center pt-20 lg:pt-24 px-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Search Utkal Microgreens"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setSpotlightOpen(false);
+          }}
+        >
+          <div className="w-full max-w-xl bg-surface border border-line rounded-2xl shadow-[0_24px_64px_rgba(26,31,28,0.22)] overflow-hidden">
+            <form
+              onSubmit={handleSearchSubmit}
+              className="flex items-center gap-3 px-4 py-3.5 border-b border-line bg-paper/60"
+              role="search"
+            >
+              <Search className="w-5 h-5 text-forest shrink-0" aria-hidden="true" />
+              <input
+                ref={desktopSearchInputRef}
+                type="text"
+                inputMode="search"
+                value={headerQuery}
+                onChange={(e) => setHeaderQuery(e.target.value)}
+                placeholder="Search broccoli, mooli, methi, rai, smoothies..."
+                aria-label="Search micro-greens"
+                className="flex-1 min-w-0 bg-transparent text-base text-ink placeholder:text-muted/75 focus:outline-none"
+              />
+              {headerQuery && (
+                <button
+                  type="button"
+                  onClick={() => setHeaderQuery('')}
+                  aria-label="Clear search"
+                  className="text-muted hover:text-ink p-1 rounded-full cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setSpotlightOpen(false)}
+                aria-label="Close search"
+                className="px-2 py-1 rounded-md border border-line bg-surface text-[11px] font-mono font-semibold text-muted hover:text-ink cursor-pointer shrink-0"
+              >
+                ESC
+              </button>
+            </form>
+
+            <div className="max-h-[60vh] overflow-y-auto">
+              {headerQuery.trim().length === 0 ? (
+                <div className="p-5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted flex items-center gap-1.5 mb-3">
+                    <TrendingUp className="w-3.5 h-3.5 text-forest" aria-hidden="true" />
+                    <span>Popular Harvests</span>
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {TRENDING_SEARCHES.map((term) => (
+                      <button
+                        key={term}
+                        type="button"
+                        onClick={() => handleTrendingClick(term)}
+                        className="px-3.5 py-1.5 rounded-full bg-paper border border-line hover:border-forest text-xs font-semibold text-ink hover:text-forest transition-colors cursor-pointer"
+                      >
+                        {term}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-4 pt-3.5 border-t border-line text-[11px] text-muted">
+                    Tip: Try Indian kitchen names like <span className="font-semibold text-ink">mooli</span>,{' '}
+                    <span className="font-semibold text-ink">methi</span>, or{' '}
+                    <span className="font-semibold text-ink">rai</span>.
+                  </p>
+                </div>
+              ) : liveMatches.length > 0 ? (
+                <>
+                  <ul className="divide-y divide-line">
+                    {liveMatches.map((p) => (
+                      <li key={p.id}>
+                        <button
+                          type="button"
+                          onClick={() => handleSelectProduct(p.slug)}
+                          className="w-full flex items-center gap-3.5 px-4 py-3 text-left hover:bg-paper transition-colors cursor-pointer"
+                        >
+                          <img
+                            src={p.image}
+                            alt={p.name}
+                            className="w-12 h-12 rounded-lg object-cover border border-line shrink-0"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-semibold text-ink truncate">
+                              {p.name}
+                            </p>
+                            <p className="text-xs text-muted truncate">
+                              {p.flavour} · {p.harvestDays}
+                            </p>
+                          </div>
+                          <span className="text-xs font-bold text-forest tabular-nums shrink-0">
+                            From {formatINR(p.prices['100g'])}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <button
+                    type="button"
+                    onClick={handleSearchSubmit}
+                    className="w-full py-3 px-4 bg-stone/70 hover:bg-stone text-xs font-semibold text-forest flex items-center justify-center gap-1.5 border-t border-line transition-colors cursor-pointer"
+                  >
+                    <span>View all results for &ldquo;{headerQuery.trim()}&rdquo;</span>
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </>
+              ) : (
+                <div className="p-6 text-center text-xs text-muted">
+                  No micro-greens matched &ldquo;{headerQuery.trim()}&rdquo;.
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       <main className="flex-1">
         <Outlet />
