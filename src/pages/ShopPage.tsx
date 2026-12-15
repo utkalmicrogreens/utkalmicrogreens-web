@@ -122,7 +122,7 @@ export function ShopPage() {
     if (packParam === '100g' || packParam === '500g' || packParam === '1kg') {
       setGlobalPack(packParam);
     }
-    if (savedParam === '1') setSavedOnly(true);
+    setSavedOnly(savedParam === '1');
   }, [searchParams]);
 
   useEffect(() => {
