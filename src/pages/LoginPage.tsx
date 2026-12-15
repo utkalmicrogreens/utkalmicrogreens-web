@@ -21,6 +21,7 @@ import { useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
 import { PackSize } from '../data/products';
 import { validateEmail } from '../lib/emailValidator';
+import { getPostAuthPath } from '../lib/authRedirect.js';
 import { WmContainer, WmSurface } from '../components/ui/WatermelonContainer';
 
 interface PendingCartItem {
@@ -30,7 +31,7 @@ interface PendingCartItem {
 }
 
 interface LoginLocationState {
-  from?: { pathname?: string; search?: string };
+  from?: { pathname?: string; search?: string; hash?: string };
   reason?: string;
   pendingItems?: PendingCartItem[];
   preferredTab?: 'login' | 'signup';
@@ -44,8 +45,6 @@ export function LoginPage() {
   const location = useLocation();
 
   const state = (location.state as LoginLocationState | null) || {};
-  const fromPath =
-    (state.from?.pathname || '/shop') + (state.from?.search || '');
   const pendingItems = state.pendingItems || [];
 
   const [mode, setMode] = useState<'signin' | 'signup'>(
@@ -69,20 +68,15 @@ export function LoginPage() {
     : null;
 
   const completeRedirect = (role: UserRole) => {
-    // Automatically check verified Supabase role on EVERY sign-in:
-    // Staff (owner / manager / editor / fulfillment) -> /admin
-    if (isStaffRole(role)) {
-      navigate('/admin', { replace: true });
-      return;
-    }
-    if (pendingItems.length > 0) {
+    if (!isStaffRole(role) && pendingItems.length > 0) {
       pendingItems.forEach((item) => {
         addItem(item.productId, item.packSize, item.quantity);
       });
-      navigate('/cart', { replace: true });
-      return;
     }
-    navigate(fromPath, { replace: true });
+    navigate(
+      getPostAuthPath(role, state.from, pendingItems.length > 0),
+      { replace: true }
+    );
   };
 
   const handleSubmit = async (e: React.FormEvent) => {

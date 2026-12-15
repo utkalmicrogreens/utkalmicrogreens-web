@@ -760,6 +760,7 @@ export function Layout() {
             ) : (
               <Link
                 to="/login"
+                state={{ from: location }}
                 className="inline-flex flex-col items-center gap-0.5 text-[10px] font-semibold text-ink hover:text-forest transition-colors"
               >
                 <User className="w-5 h-5 text-forest" aria-hidden="true" />
@@ -976,6 +977,7 @@ export function Layout() {
                   ) : (
                     <Link
                       to="/login"
+                      state={{ from: location }}
                       onClick={() => setMobileOpen(false)}
                       className="inline-flex items-center gap-2 rounded-lg px-3 py-3 text-sm font-semibold text-forest"
                     >
@@ -1418,6 +1420,7 @@ export function Layout() {
 
                   <Link
                     to={isStaffRole(user?.role) ? '/admin' : user ? '/orders' : '/login'}
+                    state={!user ? { from: location } : undefined}
                     aria-current={isAccount ? 'page' : undefined}
                     className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors active:scale-95 ${
                       isAccount ? 'text-forest' : 'text-muted'
