@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { Analytics } from '@vercel/analytics/react';
 import { AuthProvider } from './context/AuthContext';
 import { CatalogProvider } from './context/CatalogContext';
 import { OrdersProvider } from './context/OrdersContext';
@@ -130,6 +131,7 @@ export function App() {
                           </Route>
                         </Routes>
                       </Suspense>
+                      <Analytics />
                     </BrowserRouter>
                   </ToastProvider>
                 </LocationProvider>
