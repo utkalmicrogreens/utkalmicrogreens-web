@@ -38,6 +38,7 @@ import {
 } from '../context/ReviewsContext';
 import { useShopPreferences } from '../context/ShopPreferencesContext';
 import { useLocationPin } from '../context/LocationContext';
+import { posthog } from '../lib/posthog';
 import { useToast } from '../context/ToastContext';
 import { ProductArtwork } from '../components/ProductArtwork';
 import { ProductCard } from '../components/ProductCard';
@@ -351,6 +352,11 @@ export function ProductPage() {
       setReviewPhotoUrl('');
       setReviewPhotoKb(0);
       setReviewRating(5);
+      posthog.capture('product_review_submitted', {
+        product_id: product.id,
+        rating: reviewRating,
+        has_photo: Boolean(reviewPhotoUrl),
+      });
       setReviewSuccess(true);
       showToast('Review submitted — visible publicly once approved by Admin');
     } finally {

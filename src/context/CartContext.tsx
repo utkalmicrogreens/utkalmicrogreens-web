@@ -12,6 +12,7 @@ import {
   PurchaseCadence,
 } from '../lib/pricing';
 import { useCatalog } from './CatalogContext';
+import { posthog } from '../lib/posthog';
 
 export { FREE_DELIVERY_THRESHOLD_INR };
 export type { CartItem, OfferTag, PurchaseCadence };
@@ -140,6 +141,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       return [...prev, { productId, packSize, quantity, cadence, offerTag }];
     });
     setLastAddedAt(Date.now());
+    posthog.capture('product_added_to_cart', {
+      product_id: productId,
+      pack_size: packSize,
+      quantity,
+      cadence,
+      offer_tag: offerTag,
+    });
   };
 
   const removeItem = (
@@ -153,6 +161,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       options?.cadence,
       options?.offerTag
     );
+    posthog.capture('product_removed_from_cart', {
+      product_id: productId,
+      pack_size: packSize,
+    });
     setItems((prev) =>
       prev.filter(
         (i) =>

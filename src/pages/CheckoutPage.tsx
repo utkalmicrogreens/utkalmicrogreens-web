@@ -19,6 +19,7 @@ import { useLocationPin } from '../context/LocationContext';
 import { OrderType, useOrders } from '../context/OrdersContext';
 import { sendOrderConfirmationEmail } from '../lib/emailService';
 import { validateEmail } from '../lib/emailValidator';
+import { posthog } from '../lib/posthog';
 import { PaymentBadges } from '../components/icons/PaymentBadges';
 import { WmContainer, WmSurface } from '../components/ui/WatermelonContainer';
 
@@ -103,6 +104,10 @@ export function CheckoutPage() {
     }
     setAppliedCouponCode(found.code);
     setCouponInput('');
+    posthog.capture('coupon_applied', {
+      coupon_code: found.code,
+      discount_percent: found.discountPercent,
+    });
   };
 
   // Sync defaults if user switches accounts
@@ -212,6 +217,9 @@ export function CheckoutPage() {
               type="button"
               onClick={() => {
                 navigator.clipboard?.writeText(confirmed.summaryText);
+                posthog.capture('order_summary_copied', {
+                  order_id: confirmed.orderId,
+                });
                 setCopied(true);
                 window.setTimeout(() => setCopied(false), 1800);
               }}
@@ -377,6 +385,25 @@ export function CheckoutPage() {
       schedule: finalSchedule,
       totalINR: finalTotalINR,
       items: orderItems,
+    });
+
+    posthog.capture('order_placed', {
+      order_id: orderId,
+      order_type: orderType,
+      total_inr: finalTotalINR,
+      subtotal_inr: subtotalINR,
+      discount_inr: discountINR,
+      coupon_code: appliedCoupon?.code,
+      item_count: orderItems.length,
+      total_quantity: orderItems.reduce((sum, i) => sum + i.quantity, 0),
+      schedule: finalSchedule,
+      state: stateName,
+    });
+    posthog.logger.info('order placed', {
+      order_id: orderId,
+      order_type: orderType,
+      item_count: orderItems.length,
+      total_inr: finalTotalINR,
     });
 
     setConfirmed({

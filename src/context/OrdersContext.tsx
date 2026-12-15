@@ -7,6 +7,7 @@ import React, {
 } from 'react';
 import { PackSize } from '../data/products';
 import { supabase } from '../lib/supabase';
+import { posthog } from '../lib/posthog';
 import { isStaffRole, useAuth } from './AuthContext';
 
 export type OrderStatus =
@@ -287,6 +288,10 @@ export function OrdersProvider({ children }: { children: React.ReactNode }) {
     setMyOrders((prev) =>
       prev.map((o) => (o.orderId === orderId ? { ...o, status } : o))
     );
+    posthog.capture('order_status_updated', {
+      order_id: orderId,
+      new_status: status,
+    });
     if (supabase) {
       void supabase
         .from('orders')
@@ -332,6 +337,7 @@ export function OrdersProvider({ children }: { children: React.ReactNode }) {
     setOrders((prev) =>
       prev.map((o) => (o.orderId === orderId ? { ...o, status: 'Cancelled' } : o))
     );
+    posthog.capture('order_cancelled', { order_id: orderId });
     return { ok: true };
   };
 
