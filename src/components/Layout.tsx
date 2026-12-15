@@ -673,7 +673,7 @@ export function Layout() {
             )}
           </div>
 
-          {/* Right: Wishlist · Bag · Account */}
+          {/* Right: Wishlist · Orders · Bag · Account */}
           <div className="flex items-center gap-3 lg:gap-5 shrink-0">
             <Link
               to="/shop?saved=1"
@@ -695,6 +695,18 @@ export function Layout() {
                 )}
               </span>
               <span>Wishlist</span>
+            </Link>
+
+            <Link
+              to="/orders"
+              aria-label="My orders and tracking"
+              aria-current={location.pathname === '/orders' ? 'page' : undefined}
+              className={`inline-flex flex-col items-center gap-0.5 text-[10px] font-semibold transition-colors ${
+                location.pathname === '/orders' ? 'text-forest' : 'text-ink hover:text-forest'
+              }`}
+            >
+              <Package className="w-5 h-5" aria-hidden="true" />
+              <span>Orders</span>
             </Link>
 
             <button
