@@ -115,6 +115,7 @@ export function AdminProductEditPage() {
   const [uploadError, setUploadError] = useState('');
   const [uploading, setUploading] = useState(false);
   const [savedNotice, setSavedNotice] = useState('');
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!product) return;
@@ -238,8 +239,10 @@ export function AdminProductEditPage() {
     setImages((prev) => prev.filter((_, i) => i !== idx));
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
+    setSaving(true);
     const cleanedNutrients = nutrientsText
       .split(',')
       .map((s) => s.trim())
@@ -278,15 +281,28 @@ export function AdminProductEditPage() {
       patch.inStock = inStock;
     }
 
-    updateProduct(product.id, patch);
-    logAudit(
+    let result: { ok: boolean; error?: string };
+    try {
+      result = await updateProduct(product.id, patch);
+    } catch (error) {
+      setSavedNotice(`Could not save product: ${error instanceof Error ? error.message : 'Check your connection and retry.'}`);
+      setSaving(false);
+      return;
+    }
+    if (!result.ok) {
+      setSavedNotice(`Could not save product: ${result.error || 'Save failed.'}`);
+      setSaving(false);
+      return;
+    }
+    const audit = await logAudit(
       permissions.canEditPricingAndStock
         ? 'Updated product details, media & pricing'
         : 'Updated product copy & media gallery',
       patch.name || product.name
     );
-    setSavedNotice('All changes saved to live storefront.');
+    setSavedNotice(audit.ok ? 'All changes saved to live storefront.' : `Product saved, but audit history did not save: ${audit.error || 'retry the audit later.'}`);
     window.setTimeout(() => setSavedNotice(''), 3000);
+    setSaving(false);
   };
 
   const ytEmbed = videoUrl.trim() ? getYouTubeEmbedUrl(videoUrl.trim()) : null;
@@ -332,7 +348,7 @@ export function AdminProductEditPage() {
 
             <div className="flex flex-wrap items-center gap-2.5">
               {savedNotice && (
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-forest bg-forest-soft border border-forest/20 px-3 py-2 rounded-lg">
+                <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${savedNotice.startsWith('Could not') ? 'text-terracotta bg-terracotta/10 border-terracotta/20' : 'text-forest bg-forest-soft border-forest/20'} border px-3 py-2 rounded-lg`}>
                   <Check className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{savedNotice}</span>
                 </span>
@@ -347,7 +363,8 @@ export function AdminProductEditPage() {
               <button
                 type="submit"
                 form="full-product-edit-form"
-                className="hidden sm:inline-flex items-center gap-1.5 bg-terracotta hover:bg-terracotta-hover text-white text-xs sm:text-sm font-semibold px-5 min-h-[40px] rounded-lg transition-colors cursor-pointer"
+                disabled={saving}
+                className="hidden sm:inline-flex items-center gap-1.5 bg-terracotta hover:bg-terracotta-hover disabled:opacity-60 text-white text-xs sm:text-sm font-semibold px-5 min-h-[40px] rounded-lg transition-colors cursor-pointer"
               >
                 <Check className="w-4 h-4" aria-hidden="true" />
                 <span>Save Changes</span>
@@ -854,7 +871,8 @@ export function AdminProductEditPage() {
         <button
           type="submit"
           form="full-product-edit-form"
-          className="flex-1 inline-flex items-center justify-center gap-2 min-h-[44px] rounded-lg bg-terracotta text-white text-sm font-semibold"
+          disabled={saving}
+          className="flex-1 inline-flex items-center justify-center gap-2 min-h-[44px] rounded-lg bg-terracotta disabled:opacity-60 text-white text-sm font-semibold"
         >
           <Check className="w-4 h-4" aria-hidden="true" />
           <span>Save Changes</span>

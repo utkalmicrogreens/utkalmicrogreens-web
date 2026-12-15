@@ -1,0 +1,10 @@
+# Copy this file to the project root as .auth-role-check.local.
+# The destination file is ignored by Git. Use dedicated test credentials.
+AUTH_TEST_OWNER_EMAIL=owner@example.test
+AUTH_TEST_OWNER_PASSWORD=
+AUTH_TEST_MANAGER_EMAIL=manager@example.test
+AUTH_TEST_MANAGER_PASSWORD=
+AUTH_TEST_EDITOR_EMAIL=editor@example.test
+AUTH_TEST_EDITOR_PASSWORD=
+AUTH_TEST_FULFILLMENT_EMAIL=fulfillment@example.test
+AUTH_TEST_FULFILLMENT_PASSWORD=

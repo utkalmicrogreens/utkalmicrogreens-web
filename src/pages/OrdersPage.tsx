@@ -6,6 +6,7 @@ import {
   Ban,
   CheckCircle2,
   ClipboardCheck,
+  Info,
   Loader2,
   Lock,
   MapPin,
@@ -22,6 +23,13 @@ import { B2BOrder, OrderStatus, useOrders } from '../context/OrdersContext';
 import { useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
 import { formatINR } from '../data/products';
+import {
+  canBuyerCancel,
+  getCustomerNextStep,
+  getOrderPaymentLabel,
+  getOrderProgressIndex,
+  ORDER_STATUS_META,
+} from '../lib/orderLifecycle';
 import { WmContainer, WmSurface } from '../components/ui/WatermelonContainer';
 
 const TRACKING_STAGES: Array<{
@@ -32,26 +40,26 @@ const TRACKING_STAGES: Array<{
 }> = [
   {
     status: 'Pending',
-    label: 'Order Placed',
-    shortLabel: 'Placed',
+    label: ORDER_STATUS_META.Pending.label,
+    shortLabel: ORDER_STATUS_META.Pending.shortLabel,
     icon: ClipboardCheck,
   },
   {
     status: 'Harvesting',
-    label: '5 AM Harvest Cut',
-    shortLabel: 'Harvesting',
+    label: ORDER_STATUS_META.Harvesting.label,
+    shortLabel: ORDER_STATUS_META.Harvesting.shortLabel,
     icon: Sprout,
   },
   {
     status: 'Dispatched',
-    label: 'Cold-Chain Transit',
-    shortLabel: 'Dispatched',
+    label: ORDER_STATUS_META.Dispatched.label,
+    shortLabel: ORDER_STATUS_META.Dispatched.shortLabel,
     icon: Truck,
   },
   {
     status: 'Delivered',
-    label: 'Delivered Fresh',
-    shortLabel: 'Delivered',
+    label: ORDER_STATUS_META.Delivered.label,
+    shortLabel: ORDER_STATUS_META.Delivered.shortLabel,
     icon: CheckCircle2,
   },
 ];
@@ -66,8 +74,7 @@ const CANCEL_REASONS = [
 const WHATSAPP_SUPPORT_PHONE = '919861000000';
 
 function getStageIndex(status: OrderStatus): number {
-  const idx = TRACKING_STAGES.findIndex((s) => s.status === status);
-  return idx >= 0 ? idx : 0;
+  return getOrderProgressIndex(status);
 }
 
 export function OrdersPage() {
@@ -229,7 +236,8 @@ export function OrdersPage() {
           <div className="space-y-6">
             {visibleOrders.map((order) => {
               const isCancelled = order.status === 'Cancelled';
-              const canSelfCancel = order.status === 'Pending';
+              const canSelfCancel = canBuyerCancel(order.status);
+              const nextStep = getCustomerNextStep(order.status);
               const isInProgress =
                 order.status === 'Harvesting' || order.status === 'Dispatched';
               const activeIdx = getStageIndex(order.status);
@@ -279,6 +287,18 @@ export function OrdersPage() {
                           {formatINR(order.totalINR)}
                         </span>
                       </div>
+                      <div>
+                        <span className="text-muted block text-[10px] uppercase tracking-wider">
+                          Payment
+                        </span>
+                        <span
+                          className={`font-semibold ${
+                            isCancelled ? 'text-muted' : 'text-forest'
+                          }`}
+                        >
+                          {getOrderPaymentLabel(order.status)}
+                        </span>
+                      </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
@@ -318,8 +338,9 @@ export function OrdersPage() {
                             This order was cancelled before harvest
                           </p>
                           <p className="text-xs text-muted mt-0.5">
-                            No micro-greens were cut for this reference. You can
-                            reorder these exact items anytime below.
+                            No micro-greens were cut for this reference and
+                            nothing is payable. You can reorder these exact items
+                            anytime below.
                           </p>
                         </div>
                       </div>
@@ -327,7 +348,7 @@ export function OrdersPage() {
                       <div>
                         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                           <p className="text-xs font-semibold text-forest">
-                            Status: {order.status}
+                            Status: {ORDER_STATUS_META[order.status].label}
                           </p>
                           {canSelfCancel && (
                             <span className="text-[11px] text-muted">
@@ -378,6 +399,21 @@ export function OrdersPage() {
                                 </div>
                               );
                             })}
+                          </div>
+                        </div>
+
+                        <div className="mt-4 rounded-xl bg-forest-soft/45 border border-forest/15 px-4 py-3 flex items-start gap-2.5">
+                          <Info
+                            className="w-4 h-4 text-forest shrink-0 mt-0.5"
+                            aria-hidden="true"
+                          />
+                          <div className="text-xs">
+                            <p className="font-semibold text-forest">
+                              {nextStep.title}
+                            </p>
+                            <p className="text-muted mt-0.5 leading-relaxed">
+                              {nextStep.detail}
+                            </p>
                           </div>
                         </div>
                       </div>
@@ -481,7 +517,8 @@ export function OrdersPage() {
                 {formatINR(cancelTarget.totalINR)}
               </strong>
               . Because this order hasn&apos;t entered our 5:00 AM harvest cut yet,
-              you can cancel it immediately at no charge.
+              you can cancel it immediately at no charge. No online payment has
+              been collected.
             </p>
 
             <div className="mt-4 space-y-2">

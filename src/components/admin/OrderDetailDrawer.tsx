@@ -9,11 +9,15 @@ import {
   X,
 } from 'lucide-react';
 import { B2BOrder, OrderStatus } from '../../context/OrdersContext';
+import { ORDER_STATUS_META } from '../../lib/orderLifecycle';
 import { formatINR } from '../../data/products';
 
 interface OrderDetailDrawerProps {
   order: B2BOrder | null;
   canViewPricing: boolean;
+  statusSaving?: boolean;
+  /** Forward transitions allowed for the signed-in role. */
+  allowedStatuses: OrderStatus[];
   onClose: () => void;
   onStatusChange: (orderId: string, status: OrderStatus) => void;
 }
@@ -123,6 +127,8 @@ export function printOrderDocument(order: B2BOrder, includePrices: boolean) {
 export function OrderDetailDrawer({
   order,
   canViewPricing,
+  statusSaving,
+  allowedStatuses,
   onClose,
   onStatusChange,
 }: OrderDetailDrawerProps) {
@@ -182,24 +188,38 @@ export function OrderDetailDrawer({
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-5 space-y-5 text-sm">
           {/* Status Control */}
-          <div className="p-4 rounded-xl bg-surface border border-line flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-xs font-semibold text-muted">
-              <Truck className="w-4 h-4 text-forest" aria-hidden="true" />
-              <span>Fulfillment Status</span>
+          <div className="p-4 rounded-xl bg-surface border border-line">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs font-semibold text-muted">
+                <Truck className="w-4 h-4 text-forest" aria-hidden="true" />
+                <span>Fulfillment Status</span>
+              </div>
+              <select
+                value={order.status}
+                disabled={statusSaving || allowedStatuses.length === 0}
+                onChange={(e) =>
+                  onStatusChange(order.orderId, e.target.value as OrderStatus)
+                }
+                aria-label="Update order status"
+                className="h-9 py-0 bg-paper border border-line rounded-lg px-3 text-xs font-semibold text-ink focus:outline-none focus:border-forest disabled:opacity-70"
+              >
+                <option value={order.status}>
+                  {ORDER_STATUS_META[order.status].label}
+                </option>
+                {allowedStatuses
+                  .filter((status) => status !== order.status)
+                  .map((status) => (
+                    <option key={status} value={status}>
+                      {ORDER_STATUS_META[status].label}
+                    </option>
+                  ))}
+              </select>
             </div>
-            <select
-              value={order.status}
-              onChange={(e) =>
-                onStatusChange(order.orderId, e.target.value as OrderStatus)
-              }
-              aria-label="Update order status"
-              className="h-9 py-0 bg-paper border border-line rounded-lg px-3 text-xs font-semibold text-ink focus:outline-none focus:border-forest"
-            >
-              <option>Pending</option>
-              <option>Harvesting</option>
-              <option>Dispatched</option>
-              <option>Delivered</option>
-            </select>
+            <p className="mt-2 text-[11px] text-muted leading-relaxed">
+              {allowedStatuses.length === 0
+                ? `${ORDER_STATUS_META[order.status].label} is final — no further status changes are allowed.`
+                : ORDER_STATUS_META[order.status].staffHint}
+            </p>
           </div>
 
           {/* Buyer & Delivery Info */}

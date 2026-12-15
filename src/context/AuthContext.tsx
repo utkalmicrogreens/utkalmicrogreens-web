@@ -35,7 +35,12 @@ export interface StaffMember {
 export interface AuditLogEntry {
   id: string;
   actorEmail: string;
-  actorRole: UserRole;
+  /**
+   * Known only for entries written in this session. Rows loaded from the
+   * `audit_logs` table do not store a role, so callers resolve it from the
+   * staff directory instead of assuming `owner`.
+   */
+  actorRole: UserRole | null;
   action: string;
   target: string;
   createdAt: string;
@@ -271,22 +276,41 @@ interface AuthContextValue {
     email: string,
     fullName: string,
     role: StaffRole
-  ) => { ok: boolean; error?: string };
+  ) => Promise<{ ok: boolean; error?: string; warning?: string }>;
   createStaffAccount: (params: {
     email: string;
     fullName: string;
     password: string;
     role: StaffRole;
-  }) => Promise<{ ok: boolean; error?: string; provisionedLive?: boolean }>;
-  toggleStaffActive: (email: string) => void;
-  removeStaffMember: (email: string) => void;
-  logAudit: (action: string, target: string) => void;
+  }) => Promise<{ ok: boolean; error?: string; warning?: string; provisionedLive?: boolean }>;
+  removeStaffMember: (email: string) => Promise<{ ok: boolean; error?: string; warning?: string }>;
+  logAudit: (action: string, target: string) => Promise<{ ok: boolean; error?: string }>;
 }
 
 const AUTH_STORAGE_KEY = 'utkal-greens-auth-v2';
 const STAFF_STORAGE_KEY = 'utkal-greens-staff-v1';
 const AUDIT_STORAGE_KEY = 'utkal-greens-audit-v1';
 const CUSTOMERS_STORAGE_KEY = 'utkal-greens-customers-v1';
+
+async function getEdgeFunctionErrorMessage(error: unknown): Promise<string | undefined> {
+  if (!error || typeof error !== 'object') return undefined;
+  const functionError = error as { message?: unknown; context?: unknown };
+  if (functionError.context instanceof Response) {
+    try {
+      const body = (await functionError.context.clone().json()) as {
+        error?: unknown;
+      };
+      if (typeof body.error === 'string' && body.error.trim()) {
+        return body.error;
+      }
+    } catch {
+      // Use the SDK message when the response has no JSON error body.
+    }
+  }
+  return typeof functionError.message === 'string'
+    ? functionError.message
+    : undefined;
+}
 
 interface CustomerRecord {
   email: string;
@@ -443,8 +467,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (data.session) {
           await hydrateFromSupabaseSession(data.session);
         } else {
-          // Keep demo user only if explicitly flagged as demo; otherwise clear stale session
-          setUser((prev) => (prev?.isDemo ? prev : null));
+          // A cached/demo user must not remain authorized when Supabase has no session.
+          setUser(null);
         }
       })
       .finally(() => {
@@ -511,10 +535,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Hydrate live Postgres audit_logs & staff profiles when a real Supabase staff member signs in
   useEffect(() => {
     if (!supabase || !user?.id || !isStaffRole(user.role)) return;
+    const db = supabase;
     let active = true;
+    const refreshStaff = async () => {
+      // Every staff role needs the directory to label audit-log actors
+      // correctly; the Team Roles UI itself stays owner-only.
+      const { data, error } = await db.from('profiles').select('email, full_name, role, created_at')
+        .in('role', ['owner', 'manager', 'editor', 'fulfillment']).order('created_at', { ascending: true });
+      if (!active || error || !Array.isArray(data)) return;
+      setStaffMembers(data.filter((row) => isStaffRole(mapDbRole(row.role))).map((row) => ({
+        email: String(row.email || '').toLowerCase(),
+        fullName: String(row.full_name || '').trim() || deriveNameFromEmail(String(row.email || 'staff@utkalgreens.in')),
+        role: mapDbRole(row.role) as StaffRole, active: true, assignedBy: 'supabase-db',
+        createdAt: String(row.created_at || new Date().toISOString()),
+      })));
+    };
 
     if (permissions.canViewAuditLog) {
-      supabase
+      db
         .from('audit_logs')
         .select('id, actor_email, action, target, created_at')
         .order('created_at', { ascending: false })
@@ -525,7 +563,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             data.map((row) => ({
               id: String(row.id),
               actorEmail: String(row.actor_email || ''),
-              actorRole: 'owner' as UserRole,
+              actorRole: null,
               action: String(row.action || ''),
               target: String(row.target || ''),
               createdAt: String(row.created_at || new Date().toISOString()),
@@ -534,40 +572,50 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         });
     }
 
-    if (permissions.canManageTeamRoles) {
-      supabase
-        .from('profiles')
-        .select('email, full_name, role, created_at')
-        .in('role', ['owner', 'manager', 'editor', 'fulfillment'])
-        .order('created_at', { ascending: true })
-        .then(({ data, error }) => {
-          if (!active || error || !Array.isArray(data) || data.length === 0) return;
-          const dbStaff: StaffMember[] = data
-            .filter((row) => isStaffRole(mapDbRole(row.role)))
-            .map((row) => ({
-              email: String(row.email || '').toLowerCase(),
-              fullName:
-                String(row.full_name || '').trim() ||
-                deriveNameFromEmail(String(row.email || 'staff@utkalgreens.in')),
-              role: mapDbRole(row.role) as StaffRole,
-              active: true,
-              assignedBy: 'supabase-db',
+    void refreshStaff();
+    if (permissions.canManageTeamRoles) window.addEventListener('focus', refreshStaff);
+
+    const channel = db.channel(`staff-admin-live-${user.id}`);
+    if (permissions.canViewAuditLog) {
+      channel.on('postgres_changes', { event: '*', schema: 'public', table: 'audit_logs' }, () => {
+        void db.from('audit_logs').select('id, actor_email, action, target, created_at')
+          .order('created_at', { ascending: false }).limit(100)
+          .then(({ data, error }) => {
+            if (!active || error || !Array.isArray(data)) return;
+            setAuditLogs(data.map((row) => ({
+              id: String(row.id), actorEmail: String(row.actor_email || ''), actorRole: null,
+              action: String(row.action || ''), target: String(row.target || ''),
               createdAt: String(row.created_at || new Date().toISOString()),
-            }));
-          if (dbStaff.length > 0) {
-            setStaffMembers(dbStaff);
-          }
-        });
+            })));
+            void refreshStaff();
+          });
+      });
     }
+    void channel.subscribe();
 
     return () => {
       active = false;
+      if (permissions.canManageTeamRoles) window.removeEventListener('focus', refreshStaff);
+      void db.removeChannel(channel);
     };
   }, [user?.id, user?.role, permissions.canViewAuditLog, permissions.canManageTeamRoles]);
 
   const logAudit = useCallback(
-    (action: string, target: string) => {
-      if (!user) return;
+    async (action: string, target: string): Promise<{ ok: boolean; error?: string }> => {
+      if (!supabase || !user?.id || !isStaffRole(user.role) || user.isDemo) {
+        return { ok: false, error: 'A live staff session is required to write audit history.' };
+      }
+      try {
+        const { error } = await supabase.from('audit_logs').insert({
+          actor_id: user.id,
+          actor_email: user.email,
+          action,
+          target,
+        });
+        if (error) return { ok: false, error: error.message };
+      } catch (error) {
+        return { ok: false, error: error instanceof Error ? error.message : 'Audit history could not be saved.' };
+      }
       const entry: AuditLogEntry = {
         id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         actorEmail: user.email,
@@ -577,15 +625,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         createdAt: new Date().toISOString(),
       };
       setAuditLogs((prev) => [entry, ...prev].slice(0, 100));
-
-      if (supabase && user.id && isStaffRole(user.role)) {
-        void supabase.from('audit_logs').insert({
-          actor_id: user.id,
-          actor_email: user.email,
-          action,
-          target,
-        });
-      }
+      return { ok: true };
     },
     [user]
   );
@@ -1000,11 +1040,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
   };
 
-  const assignStaffRole = (
+  const assignStaffRole = async (
     email: string,
     fullName: string,
     role: StaffRole
-  ): { ok: boolean; error?: string } => {
+  ): Promise<{ ok: boolean; error?: string; warning?: string }> => {
     if (!permissions.canManageTeamRoles) {
       return { ok: false, error: 'Only the Owner can assign staff roles.' };
     }
@@ -1016,7 +1056,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return { ok: false, error: 'Root owner role cannot be downgraded.' };
     }
 
+    if (!supabase || !user?.id || user.isDemo) {
+      return { ok: false, error: 'A live Supabase owner session is required to change staff roles.' };
+    }
+
     const cleanName = fullName.trim() || deriveNameFromEmail(cleanEmail);
+
+    const { data, error } = await supabase
+      .from('profiles')
+      .update({ role, full_name: cleanName })
+      .eq('email', cleanEmail)
+      .select('id')
+      .maybeSingle();
+    if (error || !data) {
+      return { ok: false, error: error?.message || 'No matching profile was updated. Confirm the staff account exists.' };
+    }
 
     setStaffMembers((prev) => {
       const exists = prev.some((m) => m.email.toLowerCase() === cleanEmail);
@@ -1040,15 +1094,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       ];
     });
 
-    if (supabase && user?.id && user.role === 'owner') {
-      void supabase
-        .from('profiles')
-        .update({ role, full_name: cleanName })
-        .eq('email', cleanEmail);
-    }
-
-    logAudit(`Assigned ${ROLE_META[role].shortLabel} role`, cleanEmail);
-    return { ok: true };
+    const audit = await logAudit(`Assigned ${ROLE_META[role].shortLabel} role`, cleanEmail);
+    return { ok: true, warning: audit.ok ? undefined : audit.error };
   };
 
   const createStaffAccount = async (params: {
@@ -1056,7 +1103,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     fullName: string;
     password: string;
     role: StaffRole;
-  }): Promise<{ ok: boolean; error?: string; provisionedLive?: boolean }> => {
+  }): Promise<{ ok: boolean; error?: string; warning?: string; provisionedLive?: boolean }> => {
     if (!permissions.canManageTeamRoles) {
       return { ok: false, error: 'Only the Owner can create staff accounts.' };
     }
@@ -1073,6 +1120,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     if (supabase && user?.id && user.role === 'owner') {
+      const { data: sessionData, error: sessionError } =
+        await supabase.auth.getUser();
+      if (sessionError || !sessionData.user) {
+        return {
+          ok: false,
+          error: 'Your Supabase session has expired. Sign in again and retry.',
+        };
+      }
+      if (sessionData.user.id !== user.id) {
+        return {
+          ok: false,
+          error:
+            'The admin page and Supabase session belong to different accounts. Sign out, sign back in, and retry.',
+        };
+      }
+
       const { data, error } = await supabase.functions.invoke(
         'admin-create-staff',
         {
@@ -1086,49 +1149,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       );
 
       if (error || !data?.ok) {
+        const functionErrorMessage = await getEdgeFunctionErrorMessage(error);
         return {
           ok: false,
           error:
             data?.error ||
-            error?.message ||
-            'Deploy the admin-create-staff Edge Function in Supabase to create live staff logins.',
+            functionErrorMessage ||
+            'Staff creation could not be completed. Please try again.',
         };
       }
 
-      assignStaffRole(cleanEmail, params.fullName, params.role);
-      return { ok: true, provisionedLive: true };
+      const createdAt = new Date().toISOString();
+      setStaffMembers((prev) => [
+        ...prev.filter((member) => member.email.toLowerCase() !== cleanEmail),
+        { email: cleanEmail, fullName: params.fullName.trim() || deriveNameFromEmail(cleanEmail), role: params.role, active: true, assignedBy: user.email, createdAt },
+      ]);
+      const audit = await logAudit(`Created ${ROLE_META[params.role].shortLabel} staff account`, cleanEmail);
+      return { ok: true, warning: audit.ok ? undefined : audit.error, provisionedLive: true };
     }
 
-    const fallback = assignStaffRole(cleanEmail, params.fullName, params.role);
-    return { ...fallback, provisionedLive: false };
+    return { ok: false, error: 'Staff accounts must be created through a live Supabase owner session.' };
   };
 
-  const toggleStaffActive = (email: string) => {
-    if (!permissions.canManageTeamRoles) return;
+  const removeStaffMember = async (email: string): Promise<{ ok: boolean; error?: string; warning?: string }> => {
+    if (!permissions.canManageTeamRoles) return { ok: false, error: 'Only the Owner can revoke staff access.' };
     const clean = email.toLowerCase();
-    if (clean === ROOT_OWNER_EMAIL) return;
-    setStaffMembers((prev) =>
-      prev.map((m) =>
-        m.email.toLowerCase() === clean ? { ...m, active: !m.active } : m
-      )
-    );
-    logAudit('Toggled staff account status', clean);
-  };
-
-  const removeStaffMember = (email: string) => {
-    if (!permissions.canManageTeamRoles) return;
-    const clean = email.toLowerCase();
-    if (clean === ROOT_OWNER_EMAIL) return;
+    if (clean === ROOT_OWNER_EMAIL) return { ok: false, error: 'Root owner access cannot be revoked here.' };
+    if (!supabase || !user?.id || user.isDemo) return { ok: false, error: 'A live Supabase owner session is required to revoke staff access.' };
+    const { data, error } = await supabase.from('profiles').update({ role: 'customer' }).eq('email', clean).in('role', ['owner', 'manager', 'editor', 'fulfillment']).select('id').maybeSingle();
+    if (error || !data) return { ok: false, error: error?.message || 'No staff profile was changed. Refresh and retry.' };
     setStaffMembers((prev) =>
       prev.filter((m) => m.email.toLowerCase() !== clean)
     );
-    if (supabase && user?.id && user.role === 'owner') {
-      void supabase
-        .from('profiles')
-        .update({ role: 'customer' })
-        .eq('email', clean);
-    }
-    logAudit('Revoked staff access', clean);
+    const audit = await logAudit('Revoked staff access', clean);
+    return { ok: true, warning: audit.ok ? undefined : audit.error };
   };
 
   return (
@@ -1153,7 +1207,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         logout,
         assignStaffRole,
         createStaffAccount,
-        toggleStaffActive,
         removeStaffMember,
         logAudit,
       }}

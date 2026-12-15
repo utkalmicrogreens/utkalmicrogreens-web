@@ -20,10 +20,15 @@ GRANT INSERT, UPDATE, DELETE ON public.reviews TO authenticated;
 
 -- 4. Profiles (authenticated only; role escalation blocked by DB trigger + RLS)
 GRANT SELECT, UPDATE ON public.profiles TO authenticated;
+-- Edge Function uses the server-only service role to verify owners and upsert staff profiles.
+GRANT SELECT, INSERT, UPDATE ON public.profiles TO service_role;
 
--- 5. Orders (guest & logged-in checkout insert; RLS restricts read/update)
-GRANT INSERT ON public.orders TO anon, authenticated;
-GRANT SELECT, UPDATE ON public.orders TO authenticated;
+-- 5. Orders (checkout requires a signed-in buyer; RLS restricts read/update)
+REVOKE INSERT ON public.orders FROM anon;
+GRANT INSERT ON public.orders TO authenticated;
+GRANT SELECT ON public.orders TO authenticated;
+REVOKE UPDATE ON public.orders FROM authenticated;
+GRANT UPDATE (status) ON public.orders TO authenticated;
 
 -- 6. Inquiries (public contact & B2B quote submit; owner/manager read/update via RLS)
 GRANT INSERT ON public.inquiries TO anon, authenticated;
@@ -31,3 +36,20 @@ GRANT SELECT, UPDATE ON public.inquiries TO authenticated;
 
 -- 7. Immutable Audit Logs (staff append-only; owner/manager read via RLS)
 GRANT SELECT, INSERT ON public.audit_logs TO authenticated;
+
+-- 8. Shared storefront settings (public content only; writes enforced by RLS)
+REVOKE ALL ON TABLE public.site_settings FROM PUBLIC, anon, authenticated;
+GRANT SELECT (
+  id, hero_headline, hero_subtext, dispatch_notice, announcement_text,
+  seo_title, seo_description, ga4_measurement_id, revision, created_at, updated_at
+) ON TABLE public.site_settings TO anon, authenticated;
+GRANT INSERT (
+  id, hero_headline, hero_subtext, dispatch_notice, announcement_text,
+  seo_title, seo_description, ga4_measurement_id
+) ON TABLE public.site_settings TO authenticated;
+GRANT UPDATE (
+  hero_headline, hero_subtext, dispatch_notice, announcement_text,
+  seo_title, seo_description, ga4_measurement_id
+) ON TABLE public.site_settings TO authenticated;
+-- Required because the singleton upsert includes id in its conflict update set.
+GRANT UPDATE (id) ON TABLE public.site_settings TO authenticated;

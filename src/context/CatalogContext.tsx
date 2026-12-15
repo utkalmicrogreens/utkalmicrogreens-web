@@ -18,6 +18,22 @@ export interface SiteSettings {
   ga4MeasurementId: string;
 }
 
+export type SettingsSyncStatus = 'loading' | 'shared' | 'local' | 'unavailable';
+
+interface DbSiteSettingsRow {
+  id: 'global';
+  hero_headline: string;
+  hero_subtext: string;
+  dispatch_notice: string;
+  announcement_text: string;
+  seo_title: string;
+  seo_description: string;
+  ga4_measurement_id: string;
+  revision: number;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface PromoCoupon {
   code: string;
   discountPercent: number;
@@ -144,19 +160,63 @@ function toDbProduct(p: MicrogreenProduct) {
   };
 }
 
+const SITE_SETTINGS_COLUMNS =
+  'id,hero_headline,hero_subtext,dispatch_notice,announcement_text,seo_title,seo_description,ga4_measurement_id,revision,created_at,updated_at';
+
+function mapDbSiteSettings(row: DbSiteSettingsRow): SiteSettings {
+  return {
+    heroHeadline: row.hero_headline,
+    heroSubtext: row.hero_subtext,
+    dispatchNotice: row.dispatch_notice,
+    announcementText: row.announcement_text,
+    seoTitle: row.seo_title,
+    seoDescription: row.seo_description,
+    ga4MeasurementId: row.ga4_measurement_id,
+  };
+}
+
+function toDbSiteSettings(settings: SiteSettings) {
+  return {
+    id: 'global' as const,
+    hero_headline: settings.heroHeadline,
+    hero_subtext: settings.heroSubtext,
+    dispatch_notice: settings.dispatchNotice,
+    announcement_text: settings.announcementText,
+    seo_title: settings.seoTitle,
+    seo_description: settings.seoDescription,
+    ga4_measurement_id: settings.ga4MeasurementId,
+  };
+}
+
+function readCachedSettings(): SiteSettings {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    return raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : DEFAULT_SETTINGS;
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
 interface CatalogContextValue {
   products: MicrogreenProduct[];
   settings: SiteSettings;
+  settingsSyncStatus: SettingsSyncStatus;
+  settingsLoadError: string;
   coupons: PromoCoupon[];
-  addProduct: (product: MicrogreenProduct) => void;
-  updateProduct: (id: string, patch: Partial<MicrogreenProduct>) => void;
-  toggleStock: (id: string) => void;
-  deleteProduct: (id: string) => void;
-  updateSettings: (patch: Partial<SiteSettings>) => void;
-  addCoupon: (coupon: PromoCoupon) => void;
-  toggleCoupon: (code: string) => void;
-  deleteCoupon: (code: string) => void;
-  resetCatalog: () => void;
+  addProduct: (product: MicrogreenProduct) => Promise<CatalogMutationResult>;
+  updateProduct: (id: string, patch: Partial<MicrogreenProduct>) => Promise<CatalogMutationResult>;
+  toggleStock: (id: string) => Promise<CatalogMutationResult>;
+  deleteProduct: (id: string) => Promise<CatalogMutationResult>;
+  saveSettings: (patch: Partial<SiteSettings>) => Promise<{ ok: boolean; error?: string }>;
+  addCoupon: (coupon: PromoCoupon) => Promise<CatalogMutationResult>;
+  toggleCoupon: (code: string) => Promise<CatalogMutationResult>;
+  deleteCoupon: (code: string) => Promise<CatalogMutationResult>;
+}
+
+export interface CatalogMutationResult { ok: boolean; error?: string }
+
+function catalogMutationError(error: { message: string; code?: string } | null, fallback: string) {
+  return error ? `${error.message}${error.code ? ` (${error.code})` : ''}` : fallback;
 }
 
 const CATALOG_KEY = 'utkal-greens-catalog-v1';
@@ -179,14 +239,11 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
     }
   });
 
-  const [settings, setSettings] = useState<SiteSettings>(() => {
-    try {
-      const raw = localStorage.getItem(SETTINGS_KEY);
-      return raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : DEFAULT_SETTINGS;
-    } catch {
-      return DEFAULT_SETTINGS;
-    }
-  });
+  const [settings, setSettings] = useState<SiteSettings>(readCachedSettings);
+  const [settingsSyncStatus, setSettingsSyncStatus] = useState<SettingsSyncStatus>(
+    supabase ? 'loading' : 'unavailable'
+  );
+  const [settingsLoadError, setSettingsLoadError] = useState('');
 
   const [coupons, setCoupons] = useState<PromoCoupon[]>(() => {
     try {
@@ -202,35 +259,55 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
   // Hydrate live products & coupons from Supabase Postgres on mount
   useEffect(() => {
     if (!supabase) return;
+    const db = supabase;
     let active = true;
-
-    supabase
-      .from('products')
-      .select('*')
-      .then(({ data, error }) => {
-        if (!active || error || !data || data.length === 0) return;
-        setProducts((data as DbProductRow[]).map(mapDbProduct));
-      });
-
-    supabase
-      .from('coupons')
-      .select('*')
-      .order('code')
-      .then(({ data, error }) => {
-        if (!active || error || !data || data.length === 0) return;
-        setCoupons(
-          (data as DbCouponRow[]).map((row) => ({
-            code: row.code,
-            discountPercent: row.discount_percent,
-            minOrderINR: row.min_order_inr,
-            description: row.description || '',
-            active: row.active,
-          }))
-        );
-      });
+    const refreshProducts = async () => {
+      const { data, error } = await db.from('products').select('*');
+      if (active && !error && Array.isArray(data)) setProducts((data as DbProductRow[]).map(mapDbProduct));
+    };
+    const refreshCoupons = async () => {
+      const { data, error } = await db.from('coupons').select('*').order('code');
+      if (active && !error && Array.isArray(data)) setCoupons((data as DbCouponRow[]).map((row) => ({
+        code: row.code,
+        discountPercent: row.discount_percent,
+        minOrderINR: row.min_order_inr,
+        description: row.description || '',
+        active: row.active,
+      })));
+    };
+    const refreshSettings = async () => {
+      try {
+        const { data, error } = await db.from('site_settings').select(SITE_SETTINGS_COLUMNS).eq('id', 'global').maybeSingle();
+        if (!active) return;
+        if (error) {
+          setSettingsSyncStatus('local');
+          setSettingsLoadError('Shared settings could not be loaded. This browser copy is shown until the connection is restored.');
+        } else if (data) {
+          setSettings(mapDbSiteSettings(data as DbSiteSettingsRow));
+          setSettingsSyncStatus('shared');
+          setSettingsLoadError('');
+        } else {
+          setSettingsSyncStatus('local');
+          setSettingsLoadError('Shared settings have not been saved yet. Save these settings from Website Controls to publish them for everyone.');
+        }
+      } catch {
+        if (!active) return;
+        setSettingsSyncStatus('local');
+        setSettingsLoadError('Shared settings could not be loaded. This browser copy is shown until the connection is restored.');
+      }
+    };
+    void refreshProducts();
+    void refreshCoupons();
+    void refreshSettings();
+    const channel = db.channel('storefront-shared-data')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => void refreshProducts())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'coupons' }, () => void refreshCoupons())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'site_settings' }, () => void refreshSettings())
+      .subscribe();
 
     return () => {
       active = false;
+      void db.removeChannel(channel);
     };
   }, []);
 
@@ -265,100 +342,116 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
     }
   }, [coupons]);
 
-  const addProduct = (product: MicrogreenProduct) => {
+  const addProduct = async (product: MicrogreenProduct): Promise<CatalogMutationResult> => {
+    if (!supabase) return { ok: false, error: 'Supabase is not configured; the product was not saved.' };
     const withStock = { ...product, inStock: true };
+    const { data, error } = await supabase.from('products').insert(toDbProduct(withStock)).select('id').maybeSingle();
+    if (error || !data) return { ok: false, error: catalogMutationError(error, 'Supabase did not confirm the product insert.') };
     setProducts((prev) => [withStock, ...prev]);
-    if (supabase) {
-      void supabase.from('products').upsert(toDbProduct(withStock));
+    return { ok: true };
+  };
+
+  const updateProduct = async (id: string, patch: Partial<MicrogreenProduct>): Promise<CatalogMutationResult> => {
+    if (!supabase) return { ok: false, error: 'Supabase is not configured; the product was not saved.' };
+    const current = products.find((item) => item.id === id);
+    if (!current) return { ok: false, error: 'This product is no longer available. Refresh and try again.' };
+    const merged = { ...current, ...patch };
+    const { data, error } = await supabase.from('products').update(toDbProduct(merged)).eq('id', id).select('id').maybeSingle();
+    if (error || !data) return { ok: false, error: catalogMutationError(error, 'No product was updated. Check your role and retry.') };
+    setProducts((prev) => prev.map((item) => item.id === id ? merged : item));
+    return { ok: true };
+  };
+
+  const toggleStock = async (id: string): Promise<CatalogMutationResult> => {
+    if (!supabase) return { ok: false, error: 'Supabase is not configured; stock status was not changed.' };
+    const current = products.find((item) => item.id === id);
+    if (!current) return { ok: false, error: 'This product is no longer available. Refresh and try again.' };
+    const nextStock = current.inStock === false;
+    const { data, error } = await supabase.from('products').update({ in_stock: nextStock, updated_at: new Date().toISOString() }).eq('id', id).select('id').maybeSingle();
+    if (error || !data) return { ok: false, error: catalogMutationError(error, 'No product was updated. Check your role and retry.') };
+    setProducts((prev) => prev.map((item) => item.id === id ? { ...item, inStock: nextStock } : item));
+    return { ok: true };
+  };
+
+  const deleteProduct = async (id: string): Promise<CatalogMutationResult> => {
+    if (!supabase) return { ok: false, error: 'Supabase is not configured; the product was not deleted.' };
+    const { data, error } = await supabase.from('products').delete().eq('id', id).select('id').maybeSingle();
+    if (error || !data) return { ok: false, error: catalogMutationError(error, 'No product was deleted. Refresh and retry.') };
+    setProducts((prev) => prev.filter((item) => item.id !== id));
+    return { ok: true };
+  };
+
+  const saveSettings = async (patch: Partial<SiteSettings>) => {
+    if (!supabase) {
+      return {
+        ok: false,
+        error: 'Supabase is not configured, so shared settings cannot be saved.',
+      };
+    }
+
+    try {
+      const nextSettings = { ...settings, ...patch };
+      const { data, error } = await supabase
+        .from('site_settings')
+        .upsert(toDbSiteSettings(nextSettings), { onConflict: 'id' })
+        .select(SITE_SETTINGS_COLUMNS)
+        .single();
+
+      if (error || !data) {
+        return {
+          ok: false,
+          error: error
+            ? `${error.message}${error.code ? ` (${error.code})` : ''}`
+            : 'Supabase did not return the saved storefront settings.',
+        };
+      }
+
+      setSettings(mapDbSiteSettings(data as DbSiteSettingsRow));
+      setSettingsSyncStatus('shared');
+      setSettingsLoadError('');
+      return { ok: true };
+    } catch (error) {
+      return {
+        ok: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : 'Could not save shared storefront settings. Check your connection and try again.',
+      };
     }
   };
 
-  const updateProduct = (id: string, patch: Partial<MicrogreenProduct>) => {
-    setProducts((prev) =>
-      prev.map((p) => {
-        if (p.id !== id) return p;
-        const merged = { ...p, ...patch };
-        if (supabase) {
-          void supabase.from('products').upsert(toDbProduct(merged));
-        }
-        return merged;
-      })
-    );
-  };
-
-  const toggleStock = (id: string) => {
-    setProducts((prev) =>
-      prev.map((p) => {
-        if (p.id !== id) return p;
-        const nextStock = p.inStock === false;
-        if (supabase) {
-          void supabase
-            .from('products')
-            .update({ in_stock: nextStock, updated_at: new Date().toISOString() })
-            .eq('id', id);
-        }
-        return { ...p, inStock: nextStock };
-      })
-    );
-  };
-
-  const deleteProduct = (id: string) => {
-    setProducts((prev) => prev.filter((p) => p.id !== id));
-    if (supabase) {
-      void supabase.from('products').delete().eq('id', id);
-    }
-  };
-
-  const updateSettings = (patch: Partial<SiteSettings>) => {
-    setSettings((prev) => ({ ...prev, ...patch }));
-  };
-
-  const addCoupon = (coupon: PromoCoupon) => {
+  const addCoupon = async (coupon: PromoCoupon): Promise<CatalogMutationResult> => {
+    if (!supabase) return { ok: false, error: 'Supabase is not configured; the coupon was not saved.' };
     const cleanCode = coupon.code.trim().toUpperCase();
-    if (!cleanCode) return;
+    if (!cleanCode) return { ok: false, error: 'Enter a coupon code.' };
     const normalized = { ...coupon, code: cleanCode };
+    const { data, error } = await supabase.from('coupons').insert({ code: normalized.code, discount_percent: normalized.discountPercent, min_order_inr: normalized.minOrderINR, description: normalized.description, active: normalized.active }).select('code').maybeSingle();
+    if (error || !data) return { ok: false, error: catalogMutationError(error, 'Supabase did not confirm the coupon insert.') };
     setCoupons((prev) => [
       normalized,
       ...prev.filter((c) => c.code !== cleanCode),
     ]);
-    if (supabase) {
-      void supabase.from('coupons').upsert({
-        code: normalized.code,
-        discount_percent: normalized.discountPercent,
-        min_order_inr: normalized.minOrderINR,
-        description: normalized.description,
-        active: normalized.active,
-      });
-    }
+    return { ok: true };
   };
 
-  const toggleCoupon = (code: string) => {
-    setCoupons((prev) =>
-      prev.map((c) => {
-        if (c.code !== code) return c;
-        const nextActive = !c.active;
-        if (supabase) {
-          void supabase
-            .from('coupons')
-            .update({ active: nextActive })
-            .eq('code', code);
-        }
-        return { ...c, active: nextActive };
-      })
-    );
+  const toggleCoupon = async (code: string): Promise<CatalogMutationResult> => {
+    if (!supabase) return { ok: false, error: 'Supabase is not configured; coupon status was not changed.' };
+    const current = coupons.find((coupon) => coupon.code === code);
+    if (!current) return { ok: false, error: 'This coupon is no longer available. Refresh and try again.' };
+    const nextActive = !current.active;
+    const { data, error } = await supabase.from('coupons').update({ active: nextActive }).eq('code', code).select('code').maybeSingle();
+    if (error || !data) return { ok: false, error: catalogMutationError(error, 'No coupon was updated. Check your role and retry.') };
+    setCoupons((prev) => prev.map((coupon) => coupon.code === code ? { ...coupon, active: nextActive } : coupon));
+    return { ok: true };
   };
 
-  const deleteCoupon = (code: string) => {
-    setCoupons((prev) => prev.filter((c) => c.code !== code));
-    if (supabase) {
-      void supabase.from('coupons').delete().eq('code', code);
-    }
-  };
-
-  const resetCatalog = () => {
-    setProducts(PRODUCTS.map((p) => ({ ...p, inStock: true })));
-    setSettings(DEFAULT_SETTINGS);
-    setCoupons(DEFAULT_COUPONS);
+  const deleteCoupon = async (code: string): Promise<CatalogMutationResult> => {
+    if (!supabase) return { ok: false, error: 'Supabase is not configured; the coupon was not deleted.' };
+    const { data, error } = await supabase.from('coupons').delete().eq('code', code).select('code').maybeSingle();
+    if (error || !data) return { ok: false, error: catalogMutationError(error, 'No coupon was deleted. Refresh and retry.') };
+    setCoupons((prev) => prev.filter((coupon) => coupon.code !== code));
+    return { ok: true };
   };
 
   return (
@@ -366,16 +459,17 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
       value={{
         products,
         settings,
+        settingsSyncStatus,
+        settingsLoadError,
         coupons,
         addProduct,
         updateProduct,
         toggleStock,
         deleteProduct,
-        updateSettings,
+        saveSettings,
         addCoupon,
         toggleCoupon,
         deleteCoupon,
-        resetCatalog,
       }}
     >
       {children}

@@ -1,15 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   Check,
   ChevronDown,
-  Leaf,
-  MapPin,
   Package,
   ShoppingBag,
   Star,
-  Truck,
 } from 'lucide-react';
 import {
   ColdChainBoxIcon,
@@ -20,7 +17,6 @@ import {
 } from '../components/icons/UtkalIcons';
 import { useCatalog } from '../context/CatalogContext';
 import { useCart } from '../context/CartContext';
-import { useLocationPin } from '../context/LocationContext';
 import { useReviews } from '../context/ReviewsContext';
 import {
   BuyerFocus,
@@ -29,7 +25,7 @@ import {
 } from '../data/products';
 import { BRAND_PROMISES } from '../data/policies';
 import { ProductCard } from '../components/ProductCard';
-import { HomeCarousel } from '../components/HomeCarousel';
+import { HeroSection } from '../components/HeroSection';
 import { usePageMeta } from '../hooks/usePageMeta';
 import {
   WmContainer,
@@ -141,6 +137,45 @@ const FAQS = [
   },
 ];
 
+const CATEGORY_TILES = [
+  {
+    label: 'Mild & Nutty',
+    detail: 'Sunflower · Broccoli · Amaranth',
+    image: '/images/sunflower.webp',
+    to: '/shop?flavour=Mild+%26+Nutty',
+  },
+  {
+    label: 'Peppery & Sharp',
+    detail: 'Radish · Mustard · Methi',
+    image: '/images/radish.webp',
+    to: '/shop?flavour=Peppery+%26+Sharp',
+  },
+  {
+    label: 'Sweet & Fresh',
+    detail: 'Pea Shoots · Wheatgrass',
+    image: '/images/pea-shoots.webp',
+    to: '/shop?flavour=Sweet+%26+Fresh',
+  },
+  {
+    label: '100 g Trial Punnets',
+    detail: 'Try a single variety',
+    image: '/images/broccoli.webp',
+    to: '/shop?pack=100g',
+  },
+  {
+    label: '500 g Kitchen Packs',
+    detail: 'For daily home & café use',
+    image: '/images/methi.webp',
+    to: '/shop?pack=500g',
+  },
+  {
+    label: '1 kg Bulk Trays',
+    detail: 'For gyms & commercial kitchens',
+    image: '/images/wheatgrass.webp',
+    to: '/shop?pack=1kg',
+  },
+];
+
 export function HomePage() {
   const { products, settings } = useCatalog();
   const { addItem, openDrawer } = useCart();
@@ -151,14 +186,9 @@ export function HomePage() {
       'Order fresh cut-to-order microgreens from Utkal Microgreens in Bhubaneswar, Odisha. Chilled 2°C–4°C delivery in 100 g, 500 g, and 1 kg packs for homes, gyms, cafés, and kitchens.',
     canonicalPath: '/',
   });
-  const { pinCode: savedPin, deliveryInfo, updatePinCode } = useLocationPin();
   const { featuredHomeReviews } = useReviews();
 
   const [activeFilterIndex, setActiveFilterIndex] = useState(0);
-  const [pinInput, setPinInput] = useState(savedPin);
-  const [pinResult, setPinResult] = useState<{ ok: boolean; message: string } | null>(
-    deliveryInfo
-  );
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   const activeProducts = useMemo(
@@ -175,11 +205,6 @@ export function HomePage() {
     return activeProducts.filter((p) => p.flavour === filter.value);
   }, [activeProducts, activeFilterIndex]);
 
-  const handlePinCheck = (e: React.FormEvent) => {
-    e.preventDefault();
-    setPinResult(updatePinCode(pinInput));
-  };
-
   const handleAddStarterBox = (items: Array<{ productId: string; qty: number }>) => {
     items.forEach((item) => {
       addItem(item.productId, '500g', item.qty);
@@ -189,112 +214,62 @@ export function HomePage() {
 
   return (
     <div>
-      {/* 1. Daylight Editorial E-Commerce Hero */}
-      <section className="bg-paper border-b border-line py-10 sm:py-14 lg:py-16">
-        <WmContainer className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-          <div className="lg:col-span-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-forest-soft border border-forest/15 text-forest text-xs font-semibold">
-              <Leaf className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Grown in Odisha · Dispatched Chilled Across India</span>
+      {/* 1. Full-bleed green hero with a seamless image fade */}
+      <HeroSection headline={settings.heroHeadline} subtext={settings.heroSubtext} />
+
+      {/* 1b. Shop by category — immediately below the hero */}
+      <section className="bg-paper border-b border-line py-8 sm:py-10">
+        <WmContainer>
+          <div className="flex items-end justify-between gap-4 mb-5">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-muted">
+                Browse
+              </p>
+              <h2 className="mt-1 text-2xl sm:text-3xl font-semibold text-ink">
+                Shop by category
+              </h2>
             </div>
-
-            <h1 className="mt-5 text-3xl sm:text-4xl lg:text-[44px] font-semibold leading-[1.14] text-ink">
-              {settings.heroHeadline}
-            </h1>
-
-            <p className="mt-4 text-base sm:text-[17px] text-muted max-w-xl leading-relaxed">
-              {settings.heroSubtext}
-            </p>
-
-            {/* Primary & Secondary CTAs */}
-            <div className="mt-7 flex flex-wrap items-center gap-3.5">
-              <a
-                href="#harvest-grid"
-                className="inline-flex items-center justify-center gap-2 bg-terracotta hover:bg-terracotta-hover text-white font-semibold text-sm sm:text-base px-6 min-h-[48px] rounded-lg transition-colors active:scale-[0.98]"
-              >
-                <span>Shop Today&apos;s Harvest</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </a>
-
-              <a
-                href="#starter-boxes"
-                className="inline-flex items-center justify-center gap-2 border border-forest text-forest hover:bg-forest hover:text-white font-semibold text-sm sm:text-base px-5 min-h-[48px] rounded-lg transition-colors"
-              >
-                <span>Explore Starter Boxes</span>
-              </a>
-            </div>
-
-            {/* Friction-Remover Microcopy */}
-            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted">
-              <span className="inline-flex items-center gap-1.5">
-                <Check className="w-3.5 h-3.5 text-forest" aria-hidden="true" />
-                <span>No login needed to add to cart</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Check className="w-3.5 h-3.5 text-forest" aria-hidden="true" />
-                <span>0% GST on fresh produce</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Check className="w-3.5 h-3.5 text-forest" aria-hidden="true" />
-                <span>100 g to 1 kg packs</span>
-              </span>
-            </div>
-
-            {/* Inline PIN-Code Chilled Delivery Checker */}
-            <div className="mt-7 pt-6 border-t border-line max-w-md">
-              <label
-                htmlFor="hero-pin"
-                className="block text-xs font-semibold text-ink mb-2"
-              >
-                Check chilled delivery speed to your PIN code
-              </label>
-              <form onSubmit={handlePinCheck} className="flex gap-2">
-                <div className="relative flex-1">
-                  <MapPin
-                    className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                    aria-hidden="true"
-                  />
-                  <input
-                    id="hero-pin"
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    value={pinInput}
-                    onChange={(e) => {
-                      setPinInput(e.target.value.replace(/\D/g, ''));
-                      if (pinResult) setPinResult(null);
-                    }}
-                    placeholder="Enter 6-digit PIN (e.g. 751024)"
-                    className="w-full bg-surface border border-line rounded-lg pl-9 pr-3 py-2.5 text-sm text-ink placeholder:text-muted/70 focus:outline-none focus:border-forest tabular-nums"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="px-4 py-2.5 rounded-lg bg-forest hover:bg-forest-dark text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer shrink-0"
-                >
-                  Check
-                </button>
-              </form>
-
-              {pinResult && (
-                <p
-                  className={`mt-2.5 text-xs font-medium flex items-start gap-1.5 ${
-                    pinResult.ok ? 'text-forest' : 'text-terracotta'
-                  }`}
-                >
-                  {pinResult.ok ? (
-                    <Truck className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                  ) : (
-                    <MapPin className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                  )}
-                  <span>{pinResult.message}</span>
-                </p>
-              )}
-            </div>
+            <Link
+              to="/shop"
+              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-forest hover:underline underline-offset-4 shrink-0"
+            >
+              <span>View full catalog</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </Link>
           </div>
 
-          <div className="lg:col-span-6">
-            <HomeCarousel />
+          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+            {CATEGORY_TILES.map((tile) => (
+              <Link
+                key={tile.label}
+                to={tile.to}
+                className="group relative flex flex-col overflow-hidden rounded-2xl border border-line bg-surface p-2.5 hover:border-forest/45 hover:shadow-[0_10px_28px_rgba(26,31,28,0.08)] transition-all"
+              >
+                <div className="aspect-[4/3] overflow-hidden rounded-xl bg-stone">
+                  <img
+                    src={tile.image}
+                    alt={tile.label}
+                    className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.06]"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </div>
+                <div className="mt-2.5 flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-ink group-hover:text-forest transition-colors truncate">
+                      {tile.label}
+                    </p>
+                    <p className="mt-0.5 text-[10px] text-muted leading-snug">
+                      {tile.detail}
+                    </p>
+                  </div>
+                  <ArrowRight
+                    className="w-3.5 h-3.5 text-forest shrink-0 mt-0.5 opacity-70 transition-all group-hover:opacity-100 group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </div>
+              </Link>
+            ))}
           </div>
         </WmContainer>
       </section>
@@ -537,7 +512,7 @@ export function HomePage() {
       {/* 5. Shop by Flavour & Culinary Pairing */}
       <WmSection className="border-b border-line bg-paper">
         <WmContainer>
-          <div className="mb-10">
+          <div id="flavour-guide" className="scroll-mt-28 mb-10">
             <p className="text-xs font-semibold uppercase tracking-wider text-forest mb-1.5">
               Taste Guide
             </p>
@@ -773,7 +748,7 @@ export function HomePage() {
       {/* 8. Quick FAQ Accordion */}
       <WmSection className="bg-stone/50">
         <WmContainer className="max-w-4xl">
-          <div className="mb-8">
+          <div id="faq" className="scroll-mt-28 mb-8">
             <p className="text-xs font-semibold uppercase tracking-wider text-forest mb-1.5">
               Common Questions
             </p>

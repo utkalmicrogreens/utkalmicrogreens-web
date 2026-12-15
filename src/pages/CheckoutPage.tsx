@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -17,8 +17,13 @@ import { useAuth } from '../context/AuthContext';
 import { useCatalog } from '../context/CatalogContext';
 import { useLocationPin } from '../context/LocationContext';
 import { OrderType, useOrders } from '../context/OrdersContext';
-import { sendOrderConfirmationEmail } from '../lib/emailService';
+import {
+  sendOrderConfirmationEmail,
+  type OrderEmailPayload,
+} from '../lib/emailService';
 import { validateEmail } from '../lib/emailValidator';
+import { buildOrderTotals } from '../lib/pricing';
+import { CHECKOUT_PAYMENT_MODEL } from '../lib/orderLifecycle';
 import { PaymentBadges } from '../components/icons/PaymentBadges';
 import { WmContainer, WmSurface } from '../components/ui/WatermelonContainer';
 
@@ -29,8 +34,22 @@ interface OrderConfirmation {
   city: string;
   state: string;
   pinCode: string;
+  subtotalINR: number;
+  discountINR: number;
+  shippingINR: number;
   totalINR: number;
   summaryText: string;
+}
+
+type EmailStatus = 'idle' | 'sending' | 'sent' | 'failed' | 'duplicate';
+
+function createOrderNumber(): string {
+  const date = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  const suffix =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().replace(/-/g, '').slice(0, 6).toUpperCase()
+      : Math.random().toString(36).slice(2, 8).toUpperCase();
+  return `UG-${date}-${suffix}`;
 }
 
 export function CheckoutPage() {
@@ -66,6 +85,12 @@ export function CheckoutPage() {
   const [couponInput, setCouponInput] = useState('');
   const [appliedCouponCode, setAppliedCouponCode] = useState<string | null>(null);
   const [couponError, setCouponError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [emailStatus, setEmailStatus] = useState<EmailStatus>('idle');
+  const [emailError, setEmailError] = useState('');
+  const emailPayloadRef = useRef<OrderEmailPayload | null>(null);
+  const submitLockRef = useRef(false);
+  const orderNumberRef = useRef<string>(createOrderNumber());
 
   const appliedCoupon = appliedCouponCode
     ? coupons.find((c) => c.code === appliedCouponCode && c.active) || null
@@ -74,7 +99,22 @@ export function CheckoutPage() {
     appliedCoupon && subtotalINR >= appliedCoupon.minOrderINR
       ? Math.round((subtotalINR * appliedCoupon.discountPercent) / 100)
       : 0;
-  const finalTotalINR = Math.max(0, subtotalINR - discountINR);
+  const itemsAfterCouponINR = Math.max(0, subtotalINR - discountINR);
+  const deliveryFeeINR =
+    itemsAfterCouponINR === 0 || itemsAfterCouponINR >= FREE_DELIVERY_THRESHOLD_INR
+      ? 0
+      : pricing.deliveryFeeEstimateINR;
+  const orderTotals = useMemo(
+    () =>
+      buildOrderTotals({
+        listSubtotalINR: pricing.listSubtotalINR,
+        offerSavingsINR: pricing.offerSavingsINR,
+        couponDiscountINR: discountINR,
+        deliveryFeeINR,
+      }),
+    [pricing.listSubtotalINR, pricing.offerSavingsINR, discountINR, deliveryFeeINR]
+  );
+  const finalTotalINR = orderTotals.totalINR;
 
   // Real-time forgiving inline validation checks (Postel's Law)
   const phoneDigits = phone.replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
@@ -117,6 +157,18 @@ export function CheckoutPage() {
     }
   }, [user?.email, user?.accountKind]);
 
+  const deliverConfirmationEmail = async (payload: OrderEmailPayload) => {
+    setEmailStatus('sending');
+    setEmailError('');
+    const result = await sendOrderConfirmationEmail(payload);
+    if (result.ok) {
+      setEmailStatus('sent');
+      return;
+    }
+    setEmailStatus('failed');
+    setEmailError(result.error || 'The email service did not confirm delivery.');
+  };
+
   if (confirmed) {
     return (
       <WmContainer className="max-w-3xl py-10 sm:py-16">
@@ -144,7 +196,7 @@ export function CheckoutPage() {
             <span className="w-6 h-6 rounded-full bg-forest text-white inline-flex items-center justify-center shrink-0">
               <Check className="w-3.5 h-3.5" aria-hidden="true" />
             </span>
-            <span>Confirmed</span>
+            <span>Request sent</span>
           </li>
         </ol>
 
@@ -177,8 +229,8 @@ export function CheckoutPage() {
             </svg>
             <h1 className="text-2xl sm:text-3xl font-semibold text-ink">
               {confirmed.orderType === 'solo'
-                ? 'Order confirmed'
-                : 'Bulk order request recorded'}
+                ? CHECKOUT_PAYMENT_MODEL.confirmationTitleSolo
+                : CHECKOUT_PAYMENT_MODEL.confirmationTitleBulk}
             </h1>
           </div>
 
@@ -186,10 +238,119 @@ export function CheckoutPage() {
             Reference{' '}
             <strong className="text-ink tabular-nums">{confirmed.orderId}</strong>{' '}
             for <strong className="text-ink">{confirmed.recipientLabel}</strong> (
-            {confirmed.city}, {confirmed.state} — {confirmed.pinCode}). Our Odisha
-            farm team will cut your greens fresh in the next 5:00 AM harvest slot
-            and dispatch chilled.
+            {confirmed.city}, {confirmed.state} — {confirmed.pinCode}).{' '}
+            {CHECKOUT_PAYMENT_MODEL.confirmationDetail}
           </p>
+
+          <div className="mt-4 rounded-xl bg-forest-soft/45 border border-forest/15 px-4 py-3 text-xs text-forest">
+            <p className="inline-flex items-center gap-1.5 font-semibold">
+              <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+              <span>{CHECKOUT_PAYMENT_MODEL.label}</span>
+            </p>
+            <ol className="mt-2 grid gap-1.5 sm:grid-cols-3">
+              {CHECKOUT_PAYMENT_MODEL.steps.map((step, index) => (
+                <li key={step} className="flex items-center gap-1.5">
+                  <span className="w-5 h-5 rounded-full bg-forest text-white text-[10px] font-bold inline-flex items-center justify-center shrink-0 tabular-nums">
+                    {index + 1}
+                  </span>
+                  <span>{step}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+
+          <div
+            className={`mt-4 rounded-lg border px-3.5 py-2.5 text-xs ${
+              emailStatus === 'failed'
+                ? 'bg-terracotta/8 border-terracotta/25 text-terracotta'
+                : 'bg-paper border-line text-muted'
+            }`}
+            role={emailStatus === 'failed' ? 'alert' : 'status'}
+          >
+            {emailStatus === 'sending' && (
+              <span>Sending your confirmation email…</span>
+            )}
+            {emailStatus === 'sent' && (
+              <span>
+                Confirmation email sent to{' '}
+                <strong className="text-ink">{email.trim() || user?.email}</strong>.
+              </span>
+            )}
+            {emailStatus === 'duplicate' && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  This order was already saved earlier, so we did not create
+                  another one or send a second email automatically.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (emailPayloadRef.current) {
+                      void deliverConfirmationEmail(emailPayloadRef.current);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 font-semibold text-forest hover:border-forest cursor-pointer"
+                >
+                  Send confirmation email
+                </button>
+              </div>
+            )}
+            {emailStatus === 'failed' && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span title={emailError || undefined}>
+                  <strong className="font-semibold">Your order is saved.</strong>{' '}
+                  The confirmation email could not be sent right now. Our team
+                  can still see your order, and retrying only resends the email —
+                  it will not create another order.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (emailPayloadRef.current) {
+                      void deliverConfirmationEmail(emailPayloadRef.current);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-terracotta/30 bg-surface px-3 py-1.5 font-semibold text-terracotta hover:border-terracotta cursor-pointer"
+                >
+                  Retry email
+                </button>
+              </div>
+            )}
+            {emailStatus === 'idle' && (
+              <span>Your order is saved. Email notification was not started.</span>
+            )}
+          </div>
+
+          <dl className="mt-4 rounded-lg border border-line bg-paper px-4 py-3 text-xs">
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted">Subtotal</dt>
+              <dd className="font-semibold text-ink tabular-nums">
+                {formatINR(confirmed.subtotalINR)}
+              </dd>
+            </div>
+            {confirmed.discountINR > 0 && (
+              <div className="mt-1.5 flex justify-between gap-4 text-forest">
+                <dt>Offer savings &amp; promo</dt>
+                <dd className="font-semibold tabular-nums">
+                  -{formatINR(confirmed.discountINR)}
+                </dd>
+              </div>
+            )}
+            <div className="mt-1.5 flex justify-between gap-4">
+              <dt className="text-muted">Chilled delivery</dt>
+              <dd className="font-semibold text-forest tabular-nums">
+                {confirmed.shippingINR === 0
+                  ? 'Free'
+                  : formatINR(confirmed.shippingINR)}
+              </dd>
+            </div>
+            <div className="mt-2 flex justify-between gap-4 border-t border-line pt-2">
+              <dt className="font-semibold text-ink">Total due on delivery</dt>
+              <dd className="font-semibold text-ink tabular-nums">
+                {formatINR(confirmed.totalINR)}
+              </dd>
+            </div>
+          </dl>
 
           <div className="mt-6">
             <label
@@ -259,7 +420,7 @@ export function CheckoutPage() {
     );
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
@@ -296,7 +457,7 @@ export function CheckoutPage() {
       return;
     }
 
-    const orderId = `UG-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(1000 + Math.random() * 9000)}`;
+    const orderId = orderNumberRef.current;
 
     const lines = pricing.lines
       .map((line) => {
@@ -315,7 +476,8 @@ export function CheckoutPage() {
     const finalBusinessType = isBulk ? businessType : 'Personal / Home';
 
     const summaryText = [
-      `Utkal Microgreens — ${isBulk ? 'Bulk / B2B Order' : 'Home Order'} (${orderId})`,
+      `Utkal Microgreens — ${isBulk ? 'Bulk / B2B Order Request' : 'Home Order Request'} (${orderId})`,
+      `Payment: ${CHECKOUT_PAYMENT_MODEL.label} (no online payment collected)`,
       isBulk ? `Business: ${finalBusinessName} (${finalBusinessType})` : null,
       `Customer: ${contactName.trim()} | Phone: ${phone.trim()}${email ? ` | Email: ${email.trim()}` : ''}`,
       `Delivery (India): ${addressLine.trim()}, ${city.trim()}, ${stateName} - ${pinCode.trim()}`,
@@ -331,7 +493,8 @@ export function CheckoutPage() {
       discountINR > 0 && appliedCoupon
         ? `Promo (${appliedCoupon.code}): -${formatINR(discountINR)}`
         : null,
-      `Total: ${formatINR(finalTotalINR)} (0% GST — Fresh Produce)`,
+      `Delivery: ${orderTotals.shippingINR === 0 ? 'Free' : formatINR(orderTotals.shippingINR)}`,
+      `Total due on delivery: ${formatINR(orderTotals.totalINR)} (0% GST — Fresh Produce)`,
     ]
       .filter((l) => l !== null)
       .join('\n');
@@ -346,50 +509,81 @@ export function CheckoutPage() {
       offerBadge: line.offerBadge || undefined,
     }));
 
-    recordOrder({
-      orderId,
-      orderType,
-      businessName: finalBusinessName,
-      businessType: finalBusinessType,
-      contactName: contactName.trim(),
-      phone: phone.trim(),
-      gstin: isBulk && gstin.trim() ? gstin.trim() : undefined,
-      city: city.trim(),
-      state: stateName,
-      pinCode: pinCode.trim(),
-      schedule: finalSchedule,
-      totalINR: finalTotalINR,
-      items: orderItems,
-    });
+    if (submitLockRef.current) return;
+    submitLockRef.current = true;
+    setSubmitting(true);
 
-    // Trigger branded Resend confirmation + Owner alert via server-side Supabase Edge Function
-    void sendOrderConfirmationEmail({
-      orderId,
-      orderType,
-      customerName: contactName.trim(),
-      customerEmail: email.trim() || user.email,
-      customerPhone: phone.trim(),
-      businessName: isBulk ? finalBusinessName : undefined,
-      gstin: isBulk && gstin.trim() ? gstin.trim() : undefined,
-      city: `${addressLine.trim()}, ${city.trim()}`,
-      state: stateName,
-      pinCode: pinCode.trim(),
-      schedule: finalSchedule,
-      totalINR: finalTotalINR,
-      items: orderItems,
-    });
+    try {
+      const savedOrder = await recordOrder({
+        orderId,
+        orderType,
+        businessName: finalBusinessName,
+        businessType: finalBusinessType,
+        contactName: contactName.trim(),
+        phone: phone.trim(),
+        gstin: isBulk && gstin.trim() ? gstin.trim() : undefined,
+        city: city.trim(),
+        addressLine: addressLine.trim(),
+        state: stateName,
+        pinCode: pinCode.trim(),
+        schedule: finalSchedule,
+        totalINR: orderTotals.totalINR,
+        subtotalINR: orderTotals.subtotalINR,
+        discountINR: orderTotals.discountINR,
+        shippingINR: orderTotals.shippingINR,
+        items: orderItems,
+      });
 
-    setConfirmed({
-      orderId,
-      orderType,
-      recipientLabel: finalBusinessName,
-      city: city.trim(),
-      state: stateName,
-      pinCode: pinCode.trim(),
-      totalINR: finalTotalINR,
-      summaryText,
-    });
-    clearCart();
+      if (!savedOrder.ok) {
+        setError(savedOrder.error || 'We could not save your order. Please try again.');
+        return;
+      }
+
+      const emailPayload: OrderEmailPayload = {
+        orderId,
+        orderType,
+        customerName: contactName.trim(),
+        customerEmail: email.trim() || user.email,
+        customerPhone: phone.trim(),
+        businessName: isBulk ? finalBusinessName : undefined,
+        gstin: isBulk && gstin.trim() ? gstin.trim() : undefined,
+        city: `${addressLine.trim()}, ${city.trim()}`,
+        state: stateName,
+        pinCode: pinCode.trim(),
+        schedule: finalSchedule,
+        totalINR: orderTotals.totalINR,
+        items: orderItems,
+      };
+      emailPayloadRef.current = emailPayload;
+
+      setConfirmed({
+        orderId,
+        orderType,
+        recipientLabel: finalBusinessName,
+        city: city.trim(),
+        state: stateName,
+        pinCode: pinCode.trim(),
+        subtotalINR: orderTotals.subtotalINR,
+        discountINR: orderTotals.discountINR,
+        shippingINR: orderTotals.shippingINR,
+        totalINR: orderTotals.totalINR,
+        summaryText,
+      });
+      clearCart();
+
+      if (savedOrder.duplicate) {
+        // The order already existed from an earlier attempt; never send a
+        // second confirmation email for the same reference.
+        setEmailStatus('duplicate');
+      } else {
+        // Email delivery is deliberately separate from order creation: a failed
+        // notification can be retried without inserting another order.
+        void deliverConfirmationEmail(emailPayload);
+      }
+    } finally {
+      submitLockRef.current = false;
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -420,7 +614,7 @@ export function CheckoutPage() {
           <span className="w-6 h-6 rounded-full bg-stone border border-line text-muted inline-flex items-center justify-center shrink-0 tabular-nums">
             3
           </span>
-          <span>Confirmed</span>
+          <span>Request</span>
         </li>
       </ol>
 
@@ -446,6 +640,13 @@ export function CheckoutPage() {
             ? 'Chilled 2°C–4°C commercial delivery across India with optional GSTIN and recurring supply scheduling.'
             : 'Fast 1-step home delivery across India. Cut fresh at 5:00 AM and packed dry at 2°C–4°C.'}
         </p>
+        <div className="mt-3 flex items-start gap-2 rounded-lg border border-forest/15 bg-forest-soft/45 px-3.5 py-2.5 text-xs text-forest">
+          <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <p>
+            <strong>{CHECKOUT_PAYMENT_MODEL.label}.</strong>{' '}
+            {CHECKOUT_PAYMENT_MODEL.summary} {CHECKOUT_PAYMENT_MODEL.detail}
+          </p>
+        </div>
       </div>
 
       <form
@@ -806,9 +1007,15 @@ export function CheckoutPage() {
             <div className="flex justify-between">
               <dt>Chilled Delivery (est.)</dt>
               <dd className="font-semibold text-forest tabular-nums">
-                {finalTotalINR >= FREE_DELIVERY_THRESHOLD_INR
+                {orderTotals.shippingINR === 0
                   ? 'Free'
-                  : formatINR(pricing.deliveryFeeEstimateINR)}
+                  : formatINR(orderTotals.shippingINR)}
+              </dd>
+            </div>
+            <div className="flex justify-between">
+              <dt>Payment</dt>
+              <dd className="font-semibold text-forest">
+                {CHECKOUT_PAYMENT_MODEL.label}
               </dd>
             </div>
             <div className="flex justify-between">
@@ -818,7 +1025,9 @@ export function CheckoutPage() {
           </dl>
 
           <div className="mt-4 pt-4 border-t border-line flex justify-between items-baseline">
-            <span className="text-sm font-semibold text-ink">Total (INR)</span>
+            <span className="text-sm font-semibold text-ink">
+              Total due on delivery
+            </span>
             <span className="text-2xl font-semibold text-ink tabular-nums">
               {formatINR(finalTotalINR)}
             </span>
@@ -826,15 +1035,20 @@ export function CheckoutPage() {
 
           <button
             type="submit"
-            className="mt-6 w-full bg-terracotta hover:bg-terracotta-hover text-white font-semibold text-sm px-6 py-3.5 rounded-xl transition-colors cursor-pointer active:scale-[0.99]"
+            disabled={submitting}
+            className="mt-6 w-full bg-terracotta hover:bg-terracotta-hover disabled:opacity-60 text-white font-semibold text-sm px-6 py-3.5 rounded-xl transition-colors cursor-pointer active:scale-[0.99]"
           >
-            {isBulk
-              ? `Place Bulk Order · ${formatINR(finalTotalINR)}`
-              : `Place Order · ${formatINR(finalTotalINR)}`}
+            {submitting
+              ? 'Saving order request…'
+              : `${isBulk ? CHECKOUT_PAYMENT_MODEL.ctaBulk : CHECKOUT_PAYMENT_MODEL.ctaSolo} · ${formatINR(finalTotalINR)}`}
           </button>
 
+          <p className="mt-2 text-[11px] text-muted text-center">
+            {CHECKOUT_PAYMENT_MODEL.shortNote}
+          </p>
+
           <div className="mt-4 pt-4 border-t border-line">
-            <PaymentBadges compact />
+            <PaymentBadges compact caption="Pay on delivery via" />
           </div>
 
           <div className="mt-4 space-y-2 text-xs text-muted">

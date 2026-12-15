@@ -28,6 +28,31 @@ export interface InquiryEmailPayload {
 }
 
 /**
+ * Supabase's FunctionsHttpError only exposes a generic message. The Edge
+ * Function body usually carries the real reason (for example a Resend setup
+ * error), so pull it out for logging without showing it to customers.
+ */
+async function readFunctionErrorDetail(error: unknown): Promise<string | null> {
+  const context = (error as { context?: unknown } | null)?.context;
+  if (!context || typeof (context as Response).clone !== 'function') return null;
+  try {
+    const body = await (context as Response).clone().text();
+    if (!body) return null;
+    try {
+      const parsed = JSON.parse(body) as { error?: unknown };
+      if (typeof parsed.error === 'string' && parsed.error.trim()) {
+        return parsed.error.trim();
+      }
+    } catch {
+      // Not JSON; fall through to the raw text.
+    }
+    return body.slice(0, 300);
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Triggers our server-side Supabase Edge Function (`send-order-email`), which
  * sends branded Resend emails without ever exposing RESEND_API_KEY to the browser.
  * Non-blocking and safe if the Edge Function hasn't been deployed yet.
@@ -40,8 +65,22 @@ export async function sendOrderConfirmationEmail(
     const { data, error } = await supabase.functions.invoke('send-order-email', {
       body: { kind: 'order', ...payload },
     });
-    if (error) return { ok: false, error: error.message };
-    return { ok: Boolean(data?.ok) };
+    if (error) {
+      const detail = await readFunctionErrorDetail(error);
+      if (detail) {
+        console.warn(
+          `[email] Order ${payload.orderId} confirmation failed: ${detail}`
+        );
+      }
+      return { ok: false, error: error.message };
+    }
+    if (!data?.ok) {
+      return {
+        ok: false,
+        error: data?.error || 'The email service did not confirm delivery.',
+      };
+    }
+    return { ok: true };
   } catch (err) {
     return {
       ok: false,

@@ -9,12 +9,20 @@ export function ProtectedRoute({
   children: React.ReactNode;
   requiredRole?: 'staff' | UserRole;
 }) {
-  const { user } = useAuth();
+  const { user, authLoading } = useAuth();
   const location = useLocation();
 
   const needsStaff =
     requiredRole === 'staff' ||
     (requiredRole !== undefined && isStaffRole(requiredRole));
+
+  if (authLoading) {
+    return (
+      <div className="min-h-[45vh] flex items-center justify-center text-sm text-muted" role="status">
+        Checking your account…
+      </div>
+    );
+  }
 
   if (!user) {
     return (

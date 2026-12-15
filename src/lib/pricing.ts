@@ -156,6 +156,55 @@ export interface CartPricingSummary {
   estimatedTotalWithDeliveryINR: number;
 }
 
+export interface OrderTotalsInput {
+  /** Sum of list prices before any offer or promo discount. */
+  listSubtotalINR: number;
+  /** Automatic offer savings already reflected in the cart subtotal. */
+  offerSavingsINR: number;
+  /** Promo-code discount applied on the post-offer cart subtotal. */
+  couponDiscountINR: number;
+  deliveryFeeINR: number;
+}
+
+export interface OrderTotals {
+  subtotalINR: number;
+  discountINR: number;
+  shippingINR: number;
+  totalINR: number;
+}
+
+/**
+ * Phase 4 pricing definition used by checkout and the persisted order columns:
+ *
+ *   subtotal_inr = list prices before discounts
+ *   discount_inr = automatic offer savings + promo discount
+ *   shipping_inr = chilled delivery fee actually charged
+ *   total_inr    = subtotal_inr - discount_inr + shipping_inr
+ *
+ * Keeping this in one helper prevents the displayed total and the Supabase
+ * columns from drifting apart.
+ */
+export function buildOrderTotals({
+  listSubtotalINR,
+  offerSavingsINR,
+  couponDiscountINR,
+  deliveryFeeINR,
+}: OrderTotalsInput): OrderTotals {
+  const subtotalINR = Math.max(0, Math.round(listSubtotalINR));
+  const discountINR = Math.min(
+    subtotalINR,
+    Math.max(0, Math.round(offerSavingsINR + couponDiscountINR))
+  );
+  const shippingINR = Math.max(0, Math.round(deliveryFeeINR));
+
+  return {
+    subtotalINR,
+    discountINR,
+    shippingINR,
+    totalINR: subtotalINR - discountINR + shippingINR,
+  };
+}
+
 /**
  * Single source of truth for all storefront offer pricing:
  * 1. Commercial Tasting Kit (4 × 100 g = ₹499 exact)

@@ -132,10 +132,10 @@ interface ReviewsContextValue {
   ) => Promise<{ ok: boolean; error?: string }>;
   createAdminHomeReview: (
     input: AdminHomeReviewInput
-  ) => Promise<{ ok: boolean; error?: string }>;
-  toggleApproveReview: (id: string, approved: boolean) => Promise<void>;
-  toggleFeatureOnHome: (id: string, featured: boolean) => Promise<void>;
-  deleteReview: (id: string) => Promise<void>;
+  ) => Promise<{ ok: boolean; error?: string; warning?: string }>;
+  toggleApproveReview: (id: string, approved: boolean) => Promise<{ ok: boolean; error?: string; warning?: string }>;
+  toggleFeatureOnHome: (id: string, featured: boolean) => Promise<{ ok: boolean; error?: string; warning?: string }>;
+  deleteReview: (id: string) => Promise<{ ok: boolean; error?: string; warning?: string }>;
 }
 
 const ReviewsContext = createContext<ReviewsContextValue | null>(null);
@@ -165,6 +165,16 @@ export function ReviewsProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     void refreshReviews();
   }, [user?.id, user?.role, refreshReviews]);
+
+  useEffect(() => {
+    if (!supabase) return;
+    const db = supabase;
+    const channel = db
+      .channel('reviews-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'reviews' }, () => void refreshReviews())
+      .subscribe();
+    return () => { void db.removeChannel(channel); };
+  }, [refreshReviews]);
 
   const featuredHomeReviews = useMemo(
     () => reviews.filter((r) => r.approved && r.featuredOnHome),
@@ -261,7 +271,7 @@ export function ReviewsProvider({ children }: { children: React.ReactNode }) {
 
   const createAdminHomeReview = async (
     input: AdminHomeReviewInput
-  ): Promise<{ ok: boolean; error?: string }> => {
+  ): Promise<{ ok: boolean; error?: string; warning?: string }> => {
     if (!supabase || !user?.id) {
       return { ok: false, error: 'Sign in as Owner or Manager to add Home reviews.' };
     }
@@ -311,57 +321,37 @@ export function ReviewsProvider({ children }: { children: React.ReactNode }) {
 
     if (updated) {
       setReviews((prev) => [mapDbReview(updated), ...prev]);
-      logAudit('Added featured Home review', input.authorName.trim());
+      const audit = await logAudit('Added featured Home review', input.authorName.trim());
+      return { ok: true, warning: audit.ok ? undefined : audit.error };
     }
     return { ok: true };
   };
 
-  const toggleApproveReview = async (id: string, approved: boolean) => {
-    setReviews((prev) =>
-      prev.map((r) =>
-        r.id === id
-          ? { ...r, approved, featuredOnHome: approved ? r.featuredOnHome : false }
-          : r
-      )
-    );
-    if (supabase) {
-      await supabase
-        .from('reviews')
-        .update({
-          approved,
-          ...(approved ? {} : { featured_on_home: false }),
-        })
-        .eq('id', id);
-      logAudit(approved ? 'Approved review' : 'Unpublished review', id);
-    }
+  const toggleApproveReview = async (id: string, approved: boolean): Promise<{ ok: boolean; error?: string; warning?: string }> => {
+    if (!supabase) return { ok: false, error: 'Supabase is not configured.' };
+    const { data, error } = await supabase.from('reviews').update({ approved, ...(approved ? {} : { featured_on_home: false }) }).eq('id', id).select('id').maybeSingle();
+    if (error || !data) return { ok: false, error: error?.message || 'No review was updated. Refresh and retry.' };
+    setReviews((prev) => prev.map((r) => r.id === id ? { ...r, approved, featuredOnHome: approved ? r.featuredOnHome : false } : r));
+    const audit = await logAudit(approved ? 'Approved review' : 'Unpublished review', id);
+    return { ok: true, warning: audit.ok ? undefined : audit.error };
   };
 
-  const toggleFeatureOnHome = async (id: string, featured: boolean) => {
-    setReviews((prev) =>
-      prev.map((r) =>
-        r.id === id
-          ? { ...r, featuredOnHome: featured, approved: featured ? true : r.approved }
-          : r
-      )
-    );
-    if (supabase) {
-      await supabase
-        .from('reviews')
-        .update({
-          featured_on_home: featured,
-          ...(featured ? { approved: true } : {}),
-        })
-        .eq('id', id);
-      logAudit(featured ? 'Featured review on Home' : 'Removed from Home', id);
-    }
+  const toggleFeatureOnHome = async (id: string, featured: boolean): Promise<{ ok: boolean; error?: string; warning?: string }> => {
+    if (!supabase) return { ok: false, error: 'Supabase is not configured.' };
+    const { data, error } = await supabase.from('reviews').update({ featured_on_home: featured, ...(featured ? { approved: true } : {}) }).eq('id', id).select('id').maybeSingle();
+    if (error || !data) return { ok: false, error: error?.message || 'No review was updated. Refresh and retry.' };
+    setReviews((prev) => prev.map((r) => r.id === id ? { ...r, featuredOnHome: featured, approved: featured ? true : r.approved } : r));
+    const audit = await logAudit(featured ? 'Featured review on Home' : 'Removed from Home', id);
+    return { ok: true, warning: audit.ok ? undefined : audit.error };
   };
 
-  const deleteReview = async (id: string) => {
+  const deleteReview = async (id: string): Promise<{ ok: boolean; error?: string; warning?: string }> => {
+    if (!supabase) return { ok: false, error: 'Supabase is not configured.' };
+    const { data, error } = await supabase.from('reviews').delete().eq('id', id).select('id').maybeSingle();
+    if (error || !data) return { ok: false, error: error?.message || 'No review was deleted. Refresh and retry.' };
     setReviews((prev) => prev.filter((r) => r.id !== id));
-    if (supabase) {
-      await supabase.from('reviews').delete().eq('id', id);
-      logAudit('Deleted review', id);
-    }
+    const audit = await logAudit('Deleted review', id);
+    return { ok: true, warning: audit.ok ? undefined : audit.error };
   };
 
   return (

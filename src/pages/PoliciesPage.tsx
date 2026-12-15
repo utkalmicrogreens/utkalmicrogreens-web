@@ -6,9 +6,11 @@ import {
   ShieldCheck,
   ThermometerSnowflake,
   Truck,
+  Wallet,
 } from 'lucide-react';
 import { BRAND_PROMISES } from '../data/policies';
 import { FREE_DELIVERY_THRESHOLD_INR, STANDARD_DELIVERY_FEE_INR } from '../lib/pricing';
+import { CHECKOUT_PAYMENT_MODEL } from '../lib/orderLifecycle';
 import { formatINR } from '../data/products';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { WmContainer, WmSurface } from '../components/ui/WatermelonContainer';
@@ -41,6 +43,7 @@ export function PoliciesPage() {
           >
             {[
               { href: '#shipping', label: 'Shipping & Cold-Chain' },
+              { href: '#payment', label: 'Payment on Delivery' },
               { href: '#replacement', label: '6-Hour Replacement Policy' },
               { href: '#preparation', label: 'Preparation & Food Safety' },
               { href: '#privacy', label: 'Privacy Policy' },
@@ -97,7 +100,39 @@ export function PoliciesPage() {
           </WmSurface>
         </section>
 
-        {/* 2. 6-Hour Replacement Policy */}
+        {/* 2. Payment & Order Confirmation */}
+        <section id="payment" className="scroll-mt-24">
+          <WmSurface className="p-6 sm:p-8">
+            <div className="flex items-center gap-2.5 text-forest">
+              <Wallet className="w-5 h-5 shrink-0" aria-hidden="true" />
+              <h2 className="text-xl sm:text-2xl font-bold text-ink">
+                Payment &amp; Order Confirmation
+              </h2>
+            </div>
+            <div className="mt-4 space-y-3 text-sm text-muted leading-relaxed">
+              <p>
+                <strong className="text-ink">
+                  {CHECKOUT_PAYMENT_MODEL.label}.
+                </strong>{' '}
+                {CHECKOUT_PAYMENT_MODEL.summary}{' '}
+                {CHECKOUT_PAYMENT_MODEL.detail}
+              </p>
+              <p>
+                Checkout creates an order request, not a paid transaction. Our
+                farm desk confirms stock and your delivery window before the
+                5:00 AM harvest cut. If an order cannot be fulfilled, we tell you
+                before anything is cut and nothing is payable.
+              </p>
+              <p>
+                The amount shown at checkout is the amount due on delivery. It
+                includes any automatic offer savings, promo discount, and the
+                chilled delivery fee, with 0% GST on fresh agricultural produce.
+              </p>
+            </div>
+          </WmSurface>
+        </section>
+
+        {/* 3. 6-Hour Replacement Policy */}
         <section id="replacement" className="scroll-mt-24">
           <WmSurface className="p-6 sm:p-8">
             <div className="flex items-center gap-2.5 text-forest">
@@ -140,7 +175,7 @@ export function PoliciesPage() {
           </WmSurface>
         </section>
 
-        {/* 3. Preparation & Food Safety */}
+        {/* 4. Preparation & Food Safety */}
         <section id="preparation" className="scroll-mt-24">
           <WmSurface className="p-6 sm:p-8">
             <div className="flex items-center gap-2.5 text-forest">
@@ -159,7 +194,7 @@ export function PoliciesPage() {
           </WmSurface>
         </section>
 
-        {/* 4. Privacy Policy */}
+        {/* 5. Privacy Policy */}
         <section id="privacy" className="scroll-mt-24">
           <WmSurface className="p-6 sm:p-8">
             <div className="flex items-center gap-2.5 text-forest">
@@ -190,7 +225,7 @@ export function PoliciesPage() {
           </WmSurface>
         </section>
 
-        {/* 5. Purchase Terms */}
+        {/* 6. Purchase Terms */}
         <section id="terms" className="scroll-mt-24">
           <WmSurface className="p-6 sm:p-8">
             <div className="flex items-center gap-2.5 text-forest">
@@ -213,14 +248,21 @@ export function PoliciesPage() {
                   microgreens are supplied as agricultural produce ({BRAND_PROMISES.taxNote}).
                 </li>
                 <li>
+                  <strong className="text-ink">Order lifecycle:</strong> Orders
+                  move through <em>Pending → Harvesting → Dispatched → Delivered</em>.
+                  Staff can only move an order forward (or cancel it before
+                  dispatch), and delivered or cancelled orders are final.
+                </li>
+                <li>
                   <strong className="text-ink">Order cancellation:</strong>{' '}
                   Orders may be cancelled directly from{' '}
                   <Link to="/orders" className="text-forest font-semibold hover:underline">
                     My Orders
                   </Link>{' '}
                   while in <em>Pending</em> status (before harvest cut begins).
-                  Weekly standing plans can be paused or modified with 48 hours
-                  notice on WhatsApp.
+                  Because checkout takes no online payment, cancelling before
+                  harvest costs nothing. Weekly standing plans can be paused or
+                  modified with 48 hours notice on WhatsApp.
                 </li>
               </ul>
             </div>

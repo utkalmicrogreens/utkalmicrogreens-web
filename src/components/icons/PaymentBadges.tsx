@@ -1,11 +1,19 @@
 interface PaymentBadgesProps {
   compact?: boolean;
   className?: string;
+  /** Small label shown before the badges, e.g. "Pay on delivery via". */
+  caption?: string;
 }
 
+/**
+ * Checkout is an order request with payment on delivery (see
+ * `CHECKOUT_PAYMENT_MODEL`), so the badges intentionally show UPI and cash
+ * instead of online card networks.
+ */
 export function PaymentBadges({
   compact = false,
   className = '',
+  caption,
 }: PaymentBadgesProps) {
   const pillClass = compact
     ? 'inline-flex items-center justify-center h-6 px-2 rounded border border-line bg-surface'
@@ -14,8 +22,18 @@ export function PaymentBadges({
   return (
     <div
       className={`flex flex-wrap items-center gap-1.5 ${className}`}
-      aria-label="Accepted Indian payment methods"
+      aria-label={
+        caption
+          ? `${caption} UPI or cash, 0% GST invoice`
+          : 'Pay on delivery by UPI or cash'
+      }
     >
+      {caption && (
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-muted">
+          {caption}
+        </span>
+      )}
+
       {/* UPI */}
       <span className={pillClass} title="Unified Payments Interface (UPI)">
         <svg viewBox="0 0 46 16" className="h-3.5 w-auto" aria-label="UPI" role="img">
@@ -35,9 +53,9 @@ export function PaymentBadges({
         </svg>
       </span>
 
-      {/* RuPay */}
-      <span className={pillClass} title="RuPay">
-        <svg viewBox="0 0 56 16" className="h-3.5 w-auto" aria-label="RuPay" role="img">
+      {/* Cash */}
+      <span className={pillClass} title="Cash on delivery">
+        <svg viewBox="0 0 46 16" className="h-3.5 w-auto" aria-label="Cash" role="img">
           <text
             x="1"
             y="12.5"
@@ -45,36 +63,10 @@ export function PaymentBadges({
             fontSize="11"
             fontWeight="800"
             fontFamily="system-ui, sans-serif"
+            letterSpacing="0.3"
           >
-            RuPay
+            ₹ CASH
           </text>
-          <path d="M46 3.5L52 8L46 12.5Z" fill="var(--color-terracotta)" />
-        </svg>
-      </span>
-
-      {/* Visa */}
-      <span className={pillClass} title="Visa">
-        <svg viewBox="0 0 38 16" className="h-3.5 w-auto" aria-label="Visa" role="img">
-          <text
-            x="2"
-            y="12.5"
-            fill="var(--color-ink)"
-            fontSize="11.5"
-            fontWeight="800"
-            fontStyle="italic"
-            fontFamily="system-ui, sans-serif"
-            letterSpacing="0.6"
-          >
-            VISA
-          </text>
-        </svg>
-      </span>
-
-      {/* Mastercard */}
-      <span className={pillClass} title="Mastercard">
-        <svg viewBox="0 0 28 16" className="h-3.5 w-auto" aria-label="Mastercard" role="img">
-          <circle cx="10" cy="8" r="5.5" fill="var(--color-terracotta)" fillOpacity="0.9" />
-          <circle cx="18" cy="8" r="5.5" fill="var(--color-haldi)" fillOpacity="0.85" />
         </svg>
       </span>
 

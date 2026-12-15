@@ -114,6 +114,7 @@ export function AdminReviewsPanel({ onNotify }: AdminReviewsPanelProps) {
         setFormError(res.error || 'Could not publish Home review.');
         return;
       }
+      if (res.warning) onNotify(`Review saved, but audit history did not save: ${res.warning}`);
       setAuthorName('');
       setAuthorCity('');
       setProductId('');
@@ -495,13 +496,11 @@ export function AdminReviewsPanel({ onNotify }: AdminReviewsPanelProps) {
                 <div className="flex flex-wrap md:flex-col gap-2 shrink-0">
                   <button
                     type="button"
-                    onClick={() => {
-                      void toggleApproveReview(review.id, !review.approved);
-                      onNotify(
-                        review.approved
-                          ? 'Review unpublished.'
-                          : 'Review approved and published live.'
-                      );
+                    onClick={async () => {
+                      try {
+                        const result = await toggleApproveReview(review.id, !review.approved);
+                        onNotify(!result.ok ? `Could not update review: ${result.error || 'Please retry.'}` : result.warning ? `Review updated, but audit history did not save: ${result.warning}` : (review.approved ? 'Review unpublished.' : 'Review approved and published live.'));
+                      } catch (error) { onNotify(`Could not update review: ${error instanceof Error ? error.message : 'Check the connection and retry.'}`); }
                     }}
                     className={`min-h-[38px] px-3.5 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                       review.approved
@@ -515,16 +514,11 @@ export function AdminReviewsPanel({ onNotify }: AdminReviewsPanelProps) {
 
                   <button
                     type="button"
-                    onClick={() => {
-                      void toggleFeatureOnHome(
-                        review.id,
-                        !review.featuredOnHome
-                      );
-                      onNotify(
-                        review.featuredOnHome
-                          ? 'Removed review from Home Page.'
-                          : 'Featured review on Home Page.'
-                      );
+                    onClick={async () => {
+                      try {
+                        const result = await toggleFeatureOnHome(review.id, !review.featuredOnHome);
+                        onNotify(!result.ok ? `Could not update review: ${result.error || 'Please retry.'}` : result.warning ? `Review updated, but audit history did not save: ${result.warning}` : (review.featuredOnHome ? 'Removed review from Home Page.' : 'Featured review on Home Page.'));
+                      } catch (error) { onNotify(`Could not update review: ${error instanceof Error ? error.message : 'Check the connection and retry.'}`); }
                     }}
                     className={`min-h-[38px] px-3.5 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 border transition-colors cursor-pointer ${
                       review.featuredOnHome
@@ -540,9 +534,11 @@ export function AdminReviewsPanel({ onNotify }: AdminReviewsPanelProps) {
 
                   <button
                     type="button"
-                    onClick={() => {
-                      void deleteReview(review.id);
-                      onNotify('Review deleted.');
+                    onClick={async () => {
+                      try {
+                        const result = await deleteReview(review.id);
+                        onNotify(!result.ok ? `Could not delete review: ${result.error || 'Please retry.'}` : result.warning ? `Review deleted, but audit history did not save: ${result.warning}` : 'Review deleted.');
+                      } catch (error) { onNotify(`Could not delete review: ${error instanceof Error ? error.message : 'Check the connection and retry.'}`); }
                     }}
                     className="min-h-[38px] px-3.5 rounded-lg border border-line bg-surface hover:border-terracotta text-terracotta text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                   >

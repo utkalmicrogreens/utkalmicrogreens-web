@@ -15,6 +15,7 @@
   --color-line: #e5e0d5;
   --color-forest: #1b4332;
   --color-forest-dark: #122e22;
+  --color-forest-hero: #1b4332;
   --color-forest-soft: #ebf2ec;
   --color-terracotta: #b83b1a;
   --color-terracotta-hover: #962d12;
@@ -84,6 +85,89 @@
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* Hero product shots blend into the shared warm panel background */
+.ug-hero-product {
+  mix-blend-mode: multiply;
+  -webkit-mask-image: radial-gradient(ellipse at center, #000 58%, transparent 86%);
+  mask-image: radial-gradient(ellipse at center, #000 58%, transparent 86%);
+}
+
+/* The image and green field share one continuous surface at every breakpoint. */
+.ug-blended-hero {
+  background-color: var(--color-forest-hero);
+  min-height: 46vh;
+  min-height: max(400px, min(520px, 46svh));
+}
+
+.ug-blended-hero__shade {
+  background: linear-gradient(
+    90deg,
+    var(--color-forest-hero) 0%,
+    var(--color-forest-hero) 31%,
+    rgba(27, 67, 50, 0.94) 43%,
+    rgba(27, 67, 50, 0.68) 56%,
+    rgba(27, 67, 50, 0.16) 76%,
+    rgba(27, 67, 50, 0.04) 100%
+  );
+}
+
+.ug-hero-copy {
+  animation: ug-fade-up 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes ug-drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(-100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes ug-drawer-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.ug-mobile-drawer__panel {
+  animation: ug-drawer-in 220ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.ug-mobile-drawer__backdrop {
+  animation: ug-drawer-backdrop-in 180ms ease-out both;
+}
+
+@media (max-width: 767px) {
+  .ug-blended-hero {
+    min-height: max(570px, 76svh);
+  }
+
+  .ug-blended-hero__image {
+    object-position: 62% center;
+  }
+
+  .ug-blended-hero__shade {
+    background: linear-gradient(
+      0deg,
+      var(--color-forest-hero) 0%,
+      rgba(27, 67, 50, 0.98) 32%,
+      rgba(27, 67, 50, 0.78) 57%,
+      rgba(27, 67, 50, 0.18) 100%
+    );
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ug-hero-copy,
+  .ug-mobile-drawer__panel,
+  .ug-mobile-drawer__backdrop {
+    animation: none;
+    transition: none;
+  }
 }
 
 /* Purposeful e-commerce micro-interactions */

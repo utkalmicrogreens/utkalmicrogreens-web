@@ -40,6 +40,10 @@ import {
 } from '../context/AuthContext';
 import { DEFAULT_SETTINGS, useCatalog } from '../context/CatalogContext';
 import { B2BOrder, OrderStatus, useOrders } from '../context/OrdersContext';
+import {
+  getAllowedNextStatuses,
+  ORDER_STATUS_META,
+} from '../lib/orderLifecycle';
 import { useReviews } from '../context/ReviewsContext';
 import { AdminReviewsPanel } from '../components/admin/AdminReviewsPanel';
 import {
@@ -111,7 +115,6 @@ export function AdminPage() {
     auditLogs,
     assignStaffRole,
     createStaffAccount,
-    toggleStaffActive,
     removeStaffMember,
     logAudit,
   } = useAuth();
@@ -119,15 +122,16 @@ export function AdminPage() {
   const {
     products,
     settings,
+    settingsSyncStatus,
+    settingsLoadError,
     coupons,
     addProduct,
     toggleStock,
     deleteProduct,
-    updateSettings,
+    saveSettings,
     addCoupon,
     toggleCoupon,
     deleteCoupon,
-    resetCatalog,
   } = useCatalog();
   const { orders, updateOrderStatus, seedTestOrders, clearOrders } = useOrders();
   const { reviews } = useReviews();
@@ -207,6 +211,8 @@ export function AdminPage() {
 
   const [tab, setTab] = useState<AdminTab>(() => allowedTabs[0]?.id || 'products');
   const [savedNotice, setSavedNotice] = useState('');
+  const [adminMutationBusy, setAdminMutationBusy] = useState(false);
+  const [orderStatusSaving, setOrderStatusSaving] = useState<string | null>(null);
 
   // Ensure active tab is always permitted if role changes
   useEffect(() => {
@@ -244,6 +250,19 @@ export function AdminPage() {
   const [seoTitleDraft, setSeoTitleDraft] = useState(settings.seoTitle);
   const [seoDescDraft, setSeoDescDraft] = useState(settings.seoDescription);
   const [ga4Draft, setGa4Draft] = useState(settings.ga4MeasurementId);
+  const [settingsDraftDirty, setSettingsDraftDirty] = useState(false);
+  const [settingsSaving, setSettingsSaving] = useState(false);
+  const [settingsSaveError, setSettingsSaveError] = useState('');
+
+  useEffect(() => {
+    if (settingsDraftDirty) return;
+    setHeadlineDraft(settings.heroHeadline);
+    setSubtextDraft(settings.heroSubtext);
+    setAnnouncementDraft(settings.announcementText);
+    setSeoTitleDraft(settings.seoTitle);
+    setSeoDescDraft(settings.seoDescription);
+    setGa4Draft(settings.ga4MeasurementId);
+  }, [settings, settingsDraftDirty]);
 
   // Promo coupon form
   const [newCouponCode, setNewCouponCode] = useState('');
@@ -314,7 +333,7 @@ export function AdminPage() {
     return {
       totalProducts: products.length,
       inStockCount: products.filter((p) => p.inStock !== false).length,
-      totalOrders: orders.length,
+      totalOrders: activeOrders.length,
       totalUnitsSold,
       totalKgSold: Number(totalKgSold.toFixed(1)),
       totalRevenueINR,
@@ -330,7 +349,122 @@ export function AdminPage() {
     window.setTimeout(() => setSavedNotice(''), 2800);
   };
 
-  const handleCreateProduct = (e: React.FormEvent) => {
+  const handleOrderStatusChange = async (orderId: string, nextStatus: OrderStatus) => {
+    if (orderStatusSaving) return;
+    setOrderStatusSaving(orderId);
+    try {
+      const result = await updateOrderStatus(orderId, nextStatus);
+      if (!result.ok) {
+        flashNotice(`Could not update order: ${result.error || 'Supabase did not confirm the change.'}`);
+        return;
+      }
+      const statusLabel = ORDER_STATUS_META[nextStatus]?.label ?? nextStatus;
+      const audit = await logAudit(`Marked order ${statusLabel}`, orderId);
+      flashNotice(audit.ok ? `Updated ${orderId} to ${statusLabel}.` : `Updated ${orderId} to ${statusLabel}, but audit history did not save: ${audit.error || 'retry the audit later.'}`);
+    } catch (error) {
+      flashNotice(`Could not update order: ${error instanceof Error ? error.message : 'Check the connection and retry.'}`);
+    } finally {
+      setOrderStatusSaving(null);
+    }
+  };
+
+  const renderOrderStatusControl = (order: B2BOrder, className: string) => {
+    const nextStatuses = getAllowedNextStatuses(
+      order.status,
+      user?.role || 'buyer'
+    );
+    const isFinal = nextStatuses.length === 0;
+
+    return (
+      <select
+        value={order.status}
+        disabled={Boolean(orderStatusSaving) || isFinal}
+        onChange={(e) =>
+          void handleOrderStatusChange(
+            order.orderId,
+            e.target.value as OrderStatus
+          )
+        }
+        aria-label={`Order status for ${order.orderId}`}
+        title={
+          isFinal
+            ? `${ORDER_STATUS_META[order.status].label} is final`
+            : ORDER_STATUS_META[order.status].staffHint
+        }
+        className={`${className} disabled:opacity-70`}
+      >
+        <option value={order.status}>
+          {ORDER_STATUS_META[order.status].label}
+        </option>
+        {nextStatuses.map((status) => (
+          <option key={status} value={status}>
+            {ORDER_STATUS_META[status].label}
+          </option>
+        ))}
+      </select>
+    );
+  };
+
+  const runCatalogAction = async (
+    action: () => Promise<{ ok: boolean; error?: string }>,
+    success: string,
+    auditAction: string,
+    target: string
+  ) => {
+    if (adminMutationBusy) return;
+    setAdminMutationBusy(true);
+    try {
+      const result = await action();
+      if (!result.ok) {
+        flashNotice(`Could not save: ${result.error || 'Supabase did not confirm the change.'}`);
+        return;
+      }
+      const audit = await logAudit(auditAction, target);
+      flashNotice(audit.ok ? success : `${success} Audit history did not save: ${audit.error || 'retry the audit later.'}`);
+    } catch (error) {
+      flashNotice(`Could not save: ${error instanceof Error ? error.message : 'Check your connection and retry.'}`);
+    } finally {
+      setAdminMutationBusy(false);
+    }
+  };
+
+  const handleToggleStock = (id: string, active: boolean, name: string) =>
+    runCatalogAction(() => toggleStock(id), active ? `Paused "${name}".` : `Restored "${name}" to stock.`, active ? 'Paused variety' : 'Restored variety', name);
+
+  const handleDeleteProduct = (id: string, name: string) =>
+    runCatalogAction(() => deleteProduct(id), `Removed "${name}".`, 'Deleted variety', name);
+
+  const handleToggleCoupon = (code: string, active: boolean) =>
+    runCatalogAction(() => toggleCoupon(code), `Coupon "${code}" ${active ? 'paused' : 'activated'}.`, active ? 'Paused coupon' : 'Activated coupon', code);
+
+  const handleDeleteCoupon = (code: string) =>
+    runCatalogAction(() => deleteCoupon(code), `Deleted coupon "${code}".`, 'Deleted coupon', code);
+
+  const handleStaffRoleChange = async (email: string, fullName: string, role: StaffRole) => {
+    if (adminMutationBusy) return;
+    setAdminMutationBusy(true);
+    try {
+      const result = await assignStaffRole(email, fullName, role);
+      if (!result.ok) { flashNotice(`Could not update staff role: ${result.error || 'Please retry.'}`); return; }
+      flashNotice(result.warning ? `Updated ${email}, but audit history did not save: ${result.warning}` : `Updated ${email} to ${ROLE_META[role].shortLabel}.`);
+    } catch (error) {
+      flashNotice(`Could not update staff role: ${error instanceof Error ? error.message : 'Please retry.'}`);
+    } finally { setAdminMutationBusy(false); }
+  };
+
+  const handleRevokeStaff = async (email: string) => {
+    if (adminMutationBusy) return;
+    setAdminMutationBusy(true);
+    try {
+      const result = await removeStaffMember(email);
+      if (!result.ok) { flashNotice(`Could not revoke access: ${result.error || 'Please retry.'}`); return; }
+      flashNotice(result.warning ? `Revoked access for ${email}, but audit history did not save: ${result.warning}` : `Revoked access for ${email}.`);
+    } catch (error) {
+      flashNotice(`Could not revoke access: ${error instanceof Error ? error.message : 'Please retry.'}`);
+    } finally { setAdminMutationBusy(false); }
+  };
+
+  const handleCreateProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!permissions.canCreateOrDeleteProducts || !newName.trim()) return;
 
@@ -368,18 +502,26 @@ export function AdminPage() {
       inStock: true,
     };
 
-    addProduct(created);
-    logAudit('Added new variety', created.name);
+    if (adminMutationBusy) return;
+    setAdminMutationBusy(true);
+    let result: { ok: boolean; error?: string };
+    try { result = await addProduct(created); }
+    catch (error) { flashNotice(`Could not add product: ${error instanceof Error ? error.message : 'Check your connection and retry.'}`); return; }
+    finally { setAdminMutationBusy(false); }
+    if (!result.ok) { flashNotice(`Could not add product: ${result.error || 'Save failed.'}`); return; }
+    const audit = await logAudit('Added new variety', created.name);
     setNewName('');
     setNewBotanical('');
     setNewNote('');
-    flashNotice(`Added "${created.name}" to the live catalog.`);
+    flashNotice(audit.ok ? `Added "${created.name}" to the live catalog.` : `Added "${created.name}", but audit history did not save: ${audit.error || 'retry the audit later.'}`);
   };
 
-  const handleSaveSiteSettings = (e: React.FormEvent) => {
+  const handleSaveSiteSettings = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!permissions.canManageSiteControls) return;
-    updateSettings({
+    if (!permissions.canManageSiteControls || settingsSaving) return;
+    setSettingsSaving(true);
+    setSettingsSaveError('');
+    const result = await saveSettings({
       heroHeadline: headlineDraft.trim() || settings.heroHeadline,
       heroSubtext: subtextDraft.trim() || settings.heroSubtext,
       announcementText: announcementDraft.trim() || settings.announcementText,
@@ -387,23 +529,57 @@ export function AdminPage() {
       seoDescription: seoDescDraft.trim() || settings.seoDescription,
       ga4MeasurementId: ga4Draft.trim().toUpperCase(),
     });
-    logAudit('Updated storefront copy, SEO & GA4', 'Website Controls');
-    flashNotice('Saved storefront copy, announcement bar, and SEO/GA4 settings.');
+    setSettingsSaving(false);
+    if (!result.ok) {
+      setSettingsSaveError(result.error || 'Could not save shared settings.');
+      return;
+    }
+    setSettingsDraftDirty(false);
+    const audit = await logAudit('Updated storefront copy, SEO & GA4', 'Website Controls');
+    flashNotice(audit.ok ? 'Shared storefront, SEO, and analytics settings are saved.' : `Settings saved, but audit history did not save: ${audit.error || 'retry the audit later.'}`);
   };
 
-  const handleCreateCoupon = (e: React.FormEvent) => {
+  const handleResetSiteSettings = async () => {
+    if (!permissions.canManageSiteControls || settingsSaving) return;
+    const confirmed = window.confirm(
+      'Restore the shared hero, announcement, SEO, and GA4 settings to their defaults for every visitor? Product and coupon data will not change.'
+    );
+    if (!confirmed) return;
+
+    setSettingsSaving(true);
+    setSettingsSaveError('');
+    const result = await saveSettings(DEFAULT_SETTINGS);
+    setSettingsSaving(false);
+    if (!result.ok) {
+      setSettingsSaveError(result.error || 'Could not reset shared settings.');
+      return;
+    }
+    setSettingsDraftDirty(false);
+    const audit = await logAudit('Restored shared storefront settings to defaults', 'Website Controls');
+    flashNotice(audit.ok ? 'Shared storefront settings are back to defaults.' : `Settings restored, but audit history did not save: ${audit.error || 'retry the audit later.'}`);
+  };
+
+  const handleCreateCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!permissions.canManageSiteControls || !newCouponCode.trim()) return;
     const code = newCouponCode.trim().toUpperCase().replace(/\s+/g, '');
-    addCoupon({
+    if (adminMutationBusy) return;
+    setAdminMutationBusy(true);
+    let result: { ok: boolean; error?: string };
+    try { result = await addCoupon({
       code,
       discountPercent: Math.min(50, Math.max(5, Number(newCouponPct) || 10)),
       minOrderINR: Math.max(0, Number(newCouponMin) || 0),
       description: newCouponDesc.trim() || `${newCouponPct}% off orders`,
       active: true,
-    });
-    logAudit('Created promo coupon', code);
-    flashNotice(`Added promo coupon "${code}".`);
+    }); } catch (error) { flashNotice(`Could not add coupon: ${error instanceof Error ? error.message : 'Check your connection and retry.'}`); return; }
+    finally { setAdminMutationBusy(false); }
+    if (!result.ok) {
+      flashNotice(`Could not add coupon: ${result.error || 'Save failed.'}`);
+      return;
+    }
+    const audit = await logAudit('Created promo coupon', code);
+    flashNotice(audit.ok ? `Added promo coupon "${code}".` : `Added promo coupon "${code}", but audit history did not save: ${audit.error || 'retry the audit later.'}`);
     setNewCouponCode('');
     setNewCouponDesc('');
   };
@@ -440,12 +616,14 @@ export function AdminPage() {
         password: cleanPass,
         roleLabel: ROLE_META[staffRole].label,
       });
-      flashNotice(
-        `Created ${ROLE_META[staffRole].shortLabel} login for ${cleanEmail}.`
-      );
+      flashNotice(res.warning
+        ? `Created ${ROLE_META[staffRole].shortLabel} login for ${cleanEmail}, but audit history did not save: ${res.warning}`
+        : `Created ${ROLE_META[staffRole].shortLabel} login for ${cleanEmail}.`);
       setStaffEmail('');
       setStaffName('');
       setStaffPassword('');
+    } catch (error) {
+      setTeamError(error instanceof Error ? error.message : 'Could not create staff account. Check the connection and retry.');
     } finally {
       setTeamBusy(false);
     }
@@ -842,13 +1020,8 @@ export function AdminPage() {
                               {permissions.canEditPricingAndStock ? (
                                 <button
                                   type="button"
-                                  onClick={() => {
-                                    toggleStock(p.id);
-                                    logAudit(
-                                      active ? 'Paused variety' : 'Restored variety',
-                                      p.name
-                                    );
-                                  }}
+                                  onClick={() => void handleToggleStock(p.id, active, p.name)}
+                                  disabled={adminMutationBusy}
                                   className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
                                     active
                                       ? 'bg-forest-soft text-forest'
@@ -880,11 +1053,8 @@ export function AdminPage() {
                                 {permissions.canCreateOrDeleteProducts && (
                                   <button
                                     type="button"
-                                    onClick={() => {
-                                      deleteProduct(p.id);
-                                      logAudit('Deleted variety', p.name);
-                                      flashNotice(`Removed "${p.name}".`);
-                                    }}
+                                    onClick={() => void handleDeleteProduct(p.id, p.name)}
+                                    disabled={adminMutationBusy}
                                     aria-label={`Delete ${p.name}`}
                                     className="p-2 text-muted hover:text-terracotta cursor-pointer"
                                   >
@@ -939,10 +1109,8 @@ export function AdminPage() {
                                 {permissions.canEditPricingAndStock ? (
                                   <button
                                     type="button"
-                                    onClick={() => {
-                                      toggleStock(p.id);
-                                      logAudit(active ? 'Paused variety' : 'Restored variety', p.name);
-                                    }}
+                                    onClick={() => void handleToggleStock(p.id, active, p.name)}
+                                    disabled={adminMutationBusy}
                                     className={`px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer ${
                                       active
                                         ? 'bg-forest-soft text-forest'
@@ -974,11 +1142,8 @@ export function AdminPage() {
                                 {permissions.canCreateOrDeleteProducts && (
                                   <button
                                     type="button"
-                                    onClick={() => {
-                                      deleteProduct(p.id);
-                                      logAudit('Deleted variety', p.name);
-                                      flashNotice(`Removed "${p.name}".`);
-                                    }}
+                                    onClick={() => void handleDeleteProduct(p.id, p.name)}
+                                    disabled={adminMutationBusy}
                                     aria-label={`Delete ${p.name}`}
                                     className="p-1.5 text-muted hover:text-terracotta transition-colors cursor-pointer align-middle"
                                   >
@@ -1153,9 +1318,10 @@ export function AdminPage() {
 
                         <button
                           type="submit"
-                          className="w-full bg-terracotta hover:bg-terracotta-hover text-white font-semibold py-2.5 rounded-lg transition-colors cursor-pointer"
+                          disabled={adminMutationBusy}
+                          className="w-full bg-terracotta hover:bg-terracotta-hover disabled:opacity-60 text-white font-semibold py-2.5 rounded-lg transition-colors cursor-pointer"
                         >
-                          Add product to shop
+                          {adminMutationBusy ? 'Saving…' : 'Add product to shop'}
                         </button>
                       </form>
                     </WmSurface>
@@ -1319,21 +1485,10 @@ export function AdminPage() {
                           </p>
 
                           <div className="pt-2.5 border-t border-line flex flex-wrap items-center justify-between gap-2">
-                            <select
-                              value={o.status}
-                              onChange={(e) => {
-                                const nextStatus = e.target.value as OrderStatus;
-                                updateOrderStatus(o.orderId, nextStatus);
-                                logAudit(`Marked order ${nextStatus}`, o.orderId);
-                              }}
-                              aria-label={`Order status for ${o.orderId}`}
-                              className="h-9 py-0 bg-surface border border-line rounded-lg px-2.5 text-xs font-semibold text-ink"
-                            >
-                              <option>Pending</option>
-                              <option>Harvesting</option>
-                              <option>Dispatched</option>
-                              <option>Delivered</option>
-                            </select>
+                            {renderOrderStatusControl(
+                              o,
+                              'h-9 py-0 bg-surface border border-line rounded-lg px-2.5 text-xs font-semibold text-ink'
+                            )}
 
                             <div className="flex items-center gap-1.5">
                               <a
@@ -1418,21 +1573,10 @@ export function AdminPage() {
                                 </td>
                               )}
                               <td className="py-3.5 pr-3">
-                                <select
-                                  value={o.status}
-                                  onChange={(e) => {
-                                    const nextStatus = e.target.value as OrderStatus;
-                                    updateOrderStatus(o.orderId, nextStatus);
-                                    logAudit(`Marked order ${nextStatus}`, o.orderId);
-                                  }}
-                                  aria-label={`Order status for ${o.orderId}`}
-                                  className="h-9 py-0 bg-paper border border-line rounded-lg px-2.5 text-xs font-semibold text-ink"
-                                >
-                                  <option>Pending</option>
-                                  <option>Harvesting</option>
-                                  <option>Dispatched</option>
-                                  <option>Delivered</option>
-                                </select>
+                                {renderOrderStatusControl(
+                                  o,
+                                  'h-9 py-0 bg-paper border border-line rounded-lg px-2.5 text-xs font-semibold text-ink'
+                                )}
                               </td>
                               <td className="py-3.5 text-right whitespace-nowrap">
                                 <a
@@ -1582,10 +1726,7 @@ export function AdminPage() {
                                   value={m.role}
                                   onChange={(e) => {
                                     const nextRole = e.target.value as StaffRole;
-                                    assignStaffRole(m.email, m.fullName, nextRole);
-                                    flashNotice(
-                                      `Updated ${m.email} to ${ROLE_META[nextRole].shortLabel}.`
-                                    );
+                                    void handleStaffRoleChange(m.email, m.fullName, nextRole);
                                   }}
                                   aria-label={`Role for ${m.email}`}
                                   className="h-9 bg-surface border border-line rounded-lg px-2.5 text-xs font-semibold text-ink"
@@ -1606,7 +1747,8 @@ export function AdminPage() {
                                   <>
                                     <button
                                       type="button"
-                                      onClick={() => toggleStaffActive(m.email)}
+                                      disabled
+                                      title="Staff suspension is not yet stored in Supabase."
                                       className={`px-2.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
                                         m.active
                                           ? 'bg-forest-soft text-forest'
@@ -1617,10 +1759,7 @@ export function AdminPage() {
                                     </button>
                                     <button
                                       type="button"
-                                      onClick={() => {
-                                        removeStaffMember(m.email);
-                                        flashNotice(`Revoked access for ${m.email}.`);
-                                      }}
+                                      onClick={() => void handleRevokeStaff(m.email)}
                                       aria-label={`Revoke ${m.email}`}
                                       className="p-2 text-muted hover:text-terracotta cursor-pointer"
                                     >
@@ -1666,10 +1805,7 @@ export function AdminPage() {
                                     value={m.role}
                                     onChange={(e) => {
                                       const nextRole = e.target.value as StaffRole;
-                                      assignStaffRole(m.email, m.fullName, nextRole);
-                                      flashNotice(
-                                        `Updated ${m.email} to ${ROLE_META[nextRole].shortLabel}.`
-                                      );
+                                      void handleStaffRoleChange(m.email, m.fullName, nextRole);
                                     }}
                                     aria-label={`Role for ${m.email}`}
                                     className="h-9 bg-paper border border-line rounded-lg px-2.5 text-xs font-semibold text-ink"
@@ -1689,7 +1825,8 @@ export function AdminPage() {
                                 ) : (
                                   <button
                                     type="button"
-                                    onClick={() => toggleStaffActive(m.email)}
+                                    disabled
+                                    title="Staff suspension is not yet stored in Supabase."
                                     className={`px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer ${
                                       m.active
                                         ? 'bg-forest-soft text-forest'
@@ -1704,10 +1841,7 @@ export function AdminPage() {
                                 {!isRoot && (
                                   <button
                                     type="button"
-                                    onClick={() => {
-                                      removeStaffMember(m.email);
-                                      flashNotice(`Revoked access for ${m.email}.`);
-                                    }}
+                                    onClick={() => void handleRevokeStaff(m.email)}
                                     aria-label={`Revoke ${m.email}`}
                                     className="p-2 text-muted hover:text-terracotta cursor-pointer"
                                   >
@@ -1945,6 +2079,30 @@ export function AdminPage() {
                       </h2>
                     </div>
 
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className={`mb-4 rounded-lg border px-3.5 py-3 text-xs leading-relaxed ${
+                        settingsSyncStatus === 'shared'
+                          ? 'border-forest/20 bg-forest-soft text-forest'
+                          : settingsSyncStatus === 'local'
+                            ? 'border-amber-300 bg-amber-50 text-amber-900'
+                            : 'border-line bg-paper text-muted'
+                      }`}
+                    >
+                      {settingsSyncStatus === 'loading' && 'Loading shared storefront settings…'}
+                      {settingsSyncStatus === 'shared' && 'These settings are shared with all visitors.'}
+                      {settingsSyncStatus === 'local' &&
+                        (settingsLoadError || 'Showing this browser’s saved settings. Save them to share across devices.')}
+                      {settingsSyncStatus === 'unavailable' &&
+                        'Supabase is not configured. Settings cannot be saved or shared.'}
+                    </div>
+                    {settingsSaveError && (
+                      <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-xs text-red-800">
+                        {settingsSaveError}
+                      </p>
+                    )}
+
                     <form onSubmit={handleSaveSiteSettings} className="space-y-4 text-sm">
                       <div>
                         <label htmlFor="sc-ann" className="block text-xs font-semibold mb-1.5">
@@ -1954,7 +2112,10 @@ export function AdminPage() {
                           id="sc-ann"
                           type="text"
                           value={announcementDraft}
-                          onChange={(e) => setAnnouncementDraft(e.target.value)}
+                          onChange={(e) => {
+                            setSettingsDraftDirty(true);
+                            setAnnouncementDraft(e.target.value);
+                          }}
                           className="w-full bg-paper border border-line rounded-lg px-3.5 py-2.5 focus:outline-none focus:border-forest"
                         />
                       </div>
@@ -1967,7 +2128,10 @@ export function AdminPage() {
                           id="sc-head"
                           type="text"
                           value={headlineDraft}
-                          onChange={(e) => setHeadlineDraft(e.target.value)}
+                          onChange={(e) => {
+                            setSettingsDraftDirty(true);
+                            setHeadlineDraft(e.target.value);
+                          }}
                           className="w-full bg-paper border border-line rounded-lg px-3.5 py-2.5 focus:outline-none focus:border-forest"
                         />
                       </div>
@@ -1980,7 +2144,10 @@ export function AdminPage() {
                           id="sc-sub"
                           rows={2}
                           value={subtextDraft}
-                          onChange={(e) => setSubtextDraft(e.target.value)}
+                          onChange={(e) => {
+                            setSettingsDraftDirty(true);
+                            setSubtextDraft(e.target.value);
+                          }}
                           className="w-full bg-paper border border-line rounded-lg px-3.5 py-2.5 focus:outline-none focus:border-forest"
                         />
                       </div>
@@ -2006,7 +2173,10 @@ export function AdminPage() {
                             id="sc-seotitle"
                             type="text"
                             value={seoTitleDraft}
-                            onChange={(e) => setSeoTitleDraft(e.target.value)}
+                            onChange={(e) => {
+                              setSettingsDraftDirty(true);
+                              setSeoTitleDraft(e.target.value);
+                            }}
                             className="w-full bg-paper border border-line rounded-lg px-3.5 py-2.5 text-xs focus:outline-none focus:border-forest"
                           />
                         </div>
@@ -2024,7 +2194,10 @@ export function AdminPage() {
                             id="sc-seodesc"
                             rows={2}
                             value={seoDescDraft}
-                            onChange={(e) => setSeoDescDraft(e.target.value)}
+                            onChange={(e) => {
+                              setSettingsDraftDirty(true);
+                              setSeoDescDraft(e.target.value);
+                            }}
                             className="w-full bg-paper border border-line rounded-lg px-3.5 py-2.5 text-xs focus:outline-none focus:border-forest"
                           />
                         </div>
@@ -2037,7 +2210,10 @@ export function AdminPage() {
                             id="sc-ga4"
                             type="text"
                             value={ga4Draft}
-                            onChange={(e) => setGa4Draft(e.target.value)}
+                            onChange={(e) => {
+                              setSettingsDraftDirty(true);
+                              setGa4Draft(e.target.value);
+                            }}
                             placeholder="G-XXXXXXXXXX"
                             className="w-full bg-paper border border-line rounded-lg px-3.5 py-2.5 text-xs font-mono uppercase focus:outline-none focus:border-forest"
                           />
@@ -2046,9 +2222,10 @@ export function AdminPage() {
 
                       <button
                         type="submit"
-                        className="bg-terracotta hover:bg-terracotta-hover text-white font-semibold px-5 py-2.5 rounded-lg transition-colors cursor-pointer"
+                        disabled={settingsSaving || settingsSyncStatus === 'loading' || settingsSyncStatus === 'unavailable'}
+                        className="bg-terracotta hover:bg-terracotta-hover disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold px-5 py-2.5 rounded-lg transition-colors cursor-pointer"
                       >
-                        Save Storefront &amp; SEO Settings
+                        {settingsSaving ? 'Saving shared settings…' : 'Save Shared Storefront Settings'}
                       </button>
                     </form>
                   </WmSurface>
@@ -2083,13 +2260,8 @@ export function AdminPage() {
                             <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
-                                onClick={() => {
-                                  toggleCoupon(c.code);
-                                  logAudit(
-                                    c.active ? 'Paused coupon' : 'Activated coupon',
-                                    c.code
-                                  );
-                                }}
+                                onClick={() => void handleToggleCoupon(c.code, c.active)}
+                                disabled={adminMutationBusy}
                                 className={`px-2 py-1 rounded text-[11px] font-semibold cursor-pointer ${
                                   c.active
                                     ? 'bg-forest-soft text-forest'
@@ -2100,10 +2272,8 @@ export function AdminPage() {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => {
-                                  deleteCoupon(c.code);
-                                  logAudit('Deleted coupon', c.code);
-                                }}
+                                onClick={() => void handleDeleteCoupon(c.code)}
+                                disabled={adminMutationBusy}
                                 aria-label={`Delete coupon ${c.code}`}
                                 className="p-1 text-muted hover:text-terracotta cursor-pointer"
                               >
@@ -2151,37 +2321,29 @@ export function AdminPage() {
                         </div>
                         <button
                           type="submit"
-                          className="w-full bg-forest hover:bg-forest-dark text-white font-semibold py-2 rounded-lg transition-colors cursor-pointer"
+                          disabled={adminMutationBusy}
+                          className="w-full bg-forest hover:bg-forest-dark disabled:opacity-60 text-white font-semibold py-2 rounded-lg transition-colors cursor-pointer"
                         >
-                          Add Promo Coupon
+                          {adminMutationBusy ? 'Saving…' : 'Add Promo Coupon'}
                         </button>
                       </form>
                     </WmSurface>
 
                     <WmSurface className="p-6">
                       <h2 className="text-base font-semibold text-ink mb-2">
-                        Reset Storefront State
+                        Restore Default Storefront Settings
                       </h2>
                       <p className="text-xs text-muted leading-relaxed mb-4">
-                        Restore default varieties, hero copy, SEO metadata, and starter coupons.
+                        Restore the shared hero copy, announcement, SEO, and GA4 settings for all visitors. Product and coupon data will not change.
                       </p>
                       <button
                         type="button"
-                        onClick={() => {
-                          resetCatalog();
-                          setHeadlineDraft(DEFAULT_SETTINGS.heroHeadline);
-                          setSubtextDraft(DEFAULT_SETTINGS.heroSubtext);
-                          setAnnouncementDraft(DEFAULT_SETTINGS.announcementText);
-                          setSeoTitleDraft(DEFAULT_SETTINGS.seoTitle);
-                          setSeoDescDraft(DEFAULT_SETTINGS.seoDescription);
-                          setGa4Draft(DEFAULT_SETTINGS.ga4MeasurementId);
-                          logAudit('Reset catalog and settings to defaults', 'Storefront');
-                          flashNotice('Restored default catalog and storefront settings.');
-                        }}
-                        className="inline-flex items-center gap-2 border border-line bg-paper hover:border-forest text-ink text-xs font-semibold px-4 py-2.5 rounded-lg transition-colors cursor-pointer"
+                        onClick={() => void handleResetSiteSettings()}
+                        disabled={settingsSaving || settingsSyncStatus === 'loading' || settingsSyncStatus === 'unavailable'}
+                        className="inline-flex items-center gap-2 border border-line bg-paper hover:border-forest disabled:opacity-60 disabled:cursor-not-allowed text-ink text-xs font-semibold px-4 py-2.5 rounded-lg transition-colors cursor-pointer"
                       >
                         <RotateCcw className="w-4 h-4" aria-hidden="true" />
-                        <span>Reset catalog to defaults</span>
+                        <span>Restore shared defaults</span>
                       </button>
                     </WmSurface>
                   </div>
@@ -2210,7 +2372,24 @@ export function AdminPage() {
                   </p>
                 ) : (
                   <ul className="divide-y divide-line border-t border-line">
-                    {auditLogs.map((entry) => (
+                    {auditLogs.map((entry) => {
+                      const actorRole =
+                        entry.actorRole ??
+                        staffMembers.find(
+                          (member) =>
+                            member.email.toLowerCase() ===
+                            entry.actorEmail.toLowerCase()
+                        )?.role ??
+                        (entry.actorEmail.toLowerCase() ===
+                        user?.email.toLowerCase()
+                          ? user?.role
+                          : null);
+                      const actorLabel = isStaffRole(actorRole)
+                        ? ROLE_META[actorRole].shortLabel
+                        : actorRole === 'buyer'
+                          ? 'Customer'
+                          : 'Staff';
+                      return (
                       <li
                         key={entry.id}
                         className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm"
@@ -2219,7 +2398,7 @@ export function AdminPage() {
                           <span className="font-semibold text-ink">{entry.action}</span>
                           <span className="text-muted"> — {entry.target}</span>
                           <p className="text-xs text-muted mt-0.5 font-mono">
-                            {entry.actorEmail} ({entry.actorRole})
+                            {entry.actorEmail} ({actorLabel})
                           </p>
                         </div>
                         <span className="text-xs text-muted tabular-nums shrink-0">
@@ -2231,7 +2410,8 @@ export function AdminPage() {
                           })}
                         </span>
                       </li>
-                    ))}
+                      );
+                    })}
                   </ul>
                 )}
               </WmSurface>
@@ -2246,12 +2426,17 @@ export function AdminPage() {
       <OrderDetailDrawer
         order={selectedOrder}
         canViewPricing={permissions.canViewAnalytics}
+        statusSaving={Boolean(orderStatusSaving)}
+        allowedStatuses={
+          selectedOrder
+            ? getAllowedNextStatuses(
+                selectedOrder.status,
+                user?.role || 'buyer'
+              )
+            : []
+        }
         onClose={() => setSelectedOrderId(null)}
-        onStatusChange={(orderId, nextStatus) => {
-          updateOrderStatus(orderId, nextStatus);
-          logAudit(`Marked order ${nextStatus}`, orderId);
-          flashNotice(`Updated ${orderId} to ${nextStatus}.`);
-        }}
+        onStatusChange={handleOrderStatusChange}
       />
     </div>
   );

@@ -7,14 +7,14 @@ import React, {
 } from 'react';
 import { PackSize } from '../data/products';
 import { supabase } from '../lib/supabase';
+import {
+  canTransitionOrderStatus,
+  isOrderStatus,
+  type OrderStatus,
+} from '../lib/orderLifecycle';
 import { isStaffRole, useAuth } from './AuthContext';
 
-export type OrderStatus =
-  | 'Pending'
-  | 'Harvesting'
-  | 'Dispatched'
-  | 'Delivered'
-  | 'Cancelled';
+export type { OrderStatus } from '../lib/orderLifecycle';
 export type OrderType = 'solo' | 'bulk';
 
 export interface OrderLineItem {
@@ -45,6 +45,13 @@ export interface B2BOrder {
   items: OrderLineItem[];
 }
 
+export interface RecordOrderInput extends Omit<B2BOrder, 'status' | 'createdAt'> {
+  addressLine?: string;
+  subtotalINR?: number;
+  discountINR?: number;
+  shippingINR?: number;
+}
+
 interface DbOrderRow {
   order_number: string;
   created_at: string;
@@ -62,14 +69,7 @@ interface DbOrderRow {
 }
 
 function mapDbStatus(status: string): OrderStatus {
-  if (
-    status === 'Harvesting' ||
-    status === 'Dispatched' ||
-    status === 'Delivered' ||
-    status === 'Cancelled'
-  ) {
-    return status;
-  }
+  if (isOrderStatus(status)) return status;
   return 'Pending';
 }
 
@@ -135,8 +135,13 @@ interface OrdersContextValue {
   dismissLiveOrderAlert: () => void;
   ordersLoading: boolean;
   refreshOrders: () => Promise<void>;
-  recordOrder: (order: Omit<B2BOrder, 'status' | 'createdAt'>) => void;
-  updateOrderStatus: (orderId: string, status: OrderStatus) => void;
+  recordOrder: (order: RecordOrderInput) => Promise<{
+    ok: boolean;
+    error?: string;
+    /** True when the same order number already existed and was safely reused. */
+    duplicate?: boolean;
+  }>;
+  updateOrderStatus: (orderId: string, status: OrderStatus) => Promise<{ ok: boolean; error?: string }>;
   cancelOrder: (orderId: string) => Promise<{ ok: boolean; error?: string }>;
   seedTestOrders: () => void;
   clearOrders: () => void;
@@ -238,6 +243,15 @@ export function OrdersProvider({ children }: { children: React.ReactNode }) {
           playNewOrderChime();
         }
       )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'orders' },
+        (payload) => {
+          const updated = mapDbOrder(payload.new as DbOrderRow);
+          setOrders((prev) => prev.map((order) => order.orderId === updated.orderId ? updated : order));
+          setMyOrders((prev) => prev.map((order) => order.orderId === updated.orderId ? updated : order));
+        }
+      )
       .subscribe();
 
     return () => {
@@ -245,53 +259,159 @@ export function OrdersProvider({ children }: { children: React.ReactNode }) {
     };
   }, [user?.id, user?.role]);
 
-  const recordOrder = (order: Omit<B2BOrder, 'status' | 'createdAt'>) => {
+  const recordOrder = async (order: RecordOrderInput) => {
+    if (!supabase || !user?.id) {
+      return {
+        ok: false,
+        error: 'We could not reach the order service. Your bag is unchanged; please try again.',
+      };
+    }
+
+    const {
+      addressLine,
+      subtotalINR,
+      discountINR = 0,
+      shippingINR = 0,
+      ...orderDetails
+    } = order;
     const createdAt = new Date().toISOString();
+    const deliveryAddress = [addressLine, order.city].filter(Boolean).join(', ');
     const localRecord: B2BOrder = {
-      ...order,
+      ...orderDetails,
+      city: deliveryAddress,
       status: 'Pending',
       createdAt,
     };
 
-    setMyOrders((prev) => [localRecord, ...prev]);
-    setOrders((prev) => [localRecord, ...prev]);
-
-    if (supabase) {
+    try {
       const isBulk = order.orderType === 'bulk';
-      void supabase.from('orders').insert({
+      const { error } = await supabase.from('orders').insert({
         order_number: order.orderId,
-        user_id: user?.id ?? null,
+        user_id: user.id,
         account_kind: isBulk ? 'business' : 'personal',
         customer_name: order.contactName || order.businessName,
         customer_phone: order.phone || 'Not provided',
-        customer_email: user?.email || '',
+        customer_email: user.email,
         business_name: isBulk ? order.businessName : '',
         gstin: order.gstin || '',
-        shipping_address: order.city,
+        shipping_address: deliveryAddress,
         pin_code: order.pinCode,
         state_name: order.state,
         items: order.items,
-        subtotal_inr: order.totalINR,
-        discount_inr: 0,
-        shipping_inr: 0,
+        subtotal_inr: subtotalINR ?? order.totalINR,
+        discount_inr: discountINR,
+        shipping_inr: shippingINR,
         total_inr: order.totalINR,
         status: 'Received',
       });
+
+      if (error) {
+        // Retries and double-clicks reuse the same generated order number.
+        // If the first request actually reached Supabase, treat the unique-key
+        // collision as a confirmed save instead of creating a duplicate order.
+        const isDuplicateKey =
+          error.code === '23505' ||
+          /duplicate key|unique constraint/i.test(error.message);
+
+        if (isDuplicateKey) {
+          const { data: existing } = await supabase
+            .from('orders')
+            .select('*')
+            .eq('order_number', order.orderId)
+            .eq('user_id', user.id)
+            .maybeSingle();
+
+          if (existing) {
+            const confirmed = mapDbOrder(existing as DbOrderRow);
+            setMyOrders((prev) =>
+              prev.some((o) => o.orderId === confirmed.orderId)
+                ? prev
+                : [confirmed, ...prev]
+            );
+            setOrders((prev) =>
+              prev.some((o) => o.orderId === confirmed.orderId)
+                ? prev
+                : [confirmed, ...prev]
+            );
+            return { ok: true, duplicate: true };
+          }
+        }
+
+        return {
+          ok: false,
+          error: 'We could not save this order. Your bag is unchanged; please try again or contact support.',
+        };
+      }
+
+      setMyOrders((prev) => [localRecord, ...prev]);
+      setOrders((prev) => [localRecord, ...prev]);
+      return { ok: true };
+    } catch {
+      return {
+        ok: false,
+        error: 'A network error prevented us from saving this order. Your bag is unchanged; please try again.',
+      };
     }
   };
 
-  const updateOrderStatus = (orderId: string, status: OrderStatus) => {
-    setOrders((prev) =>
-      prev.map((o) => (o.orderId === orderId ? { ...o, status } : o))
-    );
-    setMyOrders((prev) =>
-      prev.map((o) => (o.orderId === orderId ? { ...o, status } : o))
-    );
-    if (supabase) {
-      void supabase
+  const updateOrderStatus = async (
+    orderId: string,
+    status: OrderStatus
+  ): Promise<{ ok: boolean; error?: string }> => {
+    if (!supabase || !user?.id) {
+      return { ok: false, error: 'A live signed-in staff session is required to update an order.' };
+    }
+    if (!['owner', 'manager', 'fulfillment'].includes(user.role || '')) {
+      return { ok: false, error: 'Your staff role cannot update order status.' };
+    }
+
+    const currentOrder =
+      orders.find((order) => order.orderId === orderId) ||
+      myOrders.find((order) => order.orderId === orderId);
+
+    if (!currentOrder) {
+      return {
+        ok: false,
+        error: 'Refresh the order queue before changing this status.',
+      };
+    }
+
+    if (!canTransitionOrderStatus(currentOrder.status, status, user.role)) {
+      return {
+        ok: false,
+        error: `This order cannot move from ${currentOrder.status} to ${status}. Refresh the queue if another staff member already updated it.`,
+      };
+    }
+
+    try {
+      const { data, error } = await supabase
         .from('orders')
         .update({ status: toDbStatus(status) })
-        .eq('order_number', orderId);
+        .eq('order_number', orderId)
+        .eq('status', toDbStatus(currentOrder.status))
+        .select('order_number,status')
+        .maybeSingle();
+
+      if (error) {
+        return { ok: false, error: `${error.message}${error.code ? ` (${error.code})` : ''}` };
+      }
+      if (!data) {
+        return {
+          ok: false,
+          error:
+            'Another staff member may have updated this order first. Refresh the queue and try again.',
+        };
+      }
+
+      const confirmedStatus = mapDbStatus(data.status);
+      setOrders((prev) => prev.map((order) => order.orderId === orderId ? { ...order, status: confirmedStatus } : order));
+      setMyOrders((prev) => prev.map((order) => order.orderId === orderId ? { ...order, status: confirmedStatus } : order));
+      return { ok: true };
+    } catch (error) {
+      return {
+        ok: false,
+        error: error instanceof Error ? error.message : 'A network error prevented the order status update.',
+      };
     }
   };
 
