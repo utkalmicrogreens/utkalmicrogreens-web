@@ -29,6 +29,7 @@ import {
 } from '../lib/pricing';
 import { supabase } from '../lib/supabase';
 import { sendInquiryAlertEmail } from '../lib/emailService';
+import { posthog } from '../lib/posthog';
 import { useCatalog } from '../context/CatalogContext';
 import { useCart } from '../context/CartContext';
 import { useReviews } from '../context/ReviewsContext';
@@ -348,6 +349,10 @@ export function GymsKitchensPage() {
       setQuoteRef(refCode);
       setQuoteSubmitted(true);
       showToast(`Custom farm rate request recorded (${refCode})`);
+      posthog.capture('b2b_quote_requested', {
+        inquiry_ref: refCode,
+        weekly_volume: quoteForm.weeklyVolume,
+      });
 
       // Fire staff notification separately without blocking durable confirmation
       void sendInquiryAlertEmail({

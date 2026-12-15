@@ -16,6 +16,7 @@ import { INDIAN_STATES } from '../data/products';
 import { BRAND_PROMISES } from '../data/policies';
 import { supabase } from '../lib/supabase';
 import { sendInquiryAlertEmail } from '../lib/emailService';
+import { posthog } from '../lib/posthog';
 import { useToast } from '../context/ToastContext';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { WmContainer, WmSurface } from '../components/ui/WatermelonContainer';
@@ -83,6 +84,10 @@ export function ContactPage() {
       });
 
       if (dbErr) {
+        posthog.logger.error('inquiry save failed', {
+          inquiry_type: inquiryType,
+          error_code: dbErr.code,
+        });
         setSubmitError(
           'Could not save your enquiry right now. Your text is preserved below — please retry or use WhatsApp.'
         );
@@ -92,6 +97,16 @@ export function ContactPage() {
       setInquiryRef(refCode);
       setSubmitted(true);
       showToast(`Inquiry recorded (${refCode})`);
+      posthog.capture('inquiry_submitted', {
+        inquiry_type: inquiryType,
+        inquiry_ref: refCode,
+        state: stateName,
+        has_business_name: Boolean(business.trim()),
+      });
+      posthog.logger.info('inquiry saved', {
+        inquiry_type: inquiryType,
+        inquiry_ref: refCode,
+      });
 
       // Send email notification separately without blocking durable confirmation
       void sendInquiryAlertEmail({

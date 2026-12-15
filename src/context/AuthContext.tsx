@@ -3,10 +3,12 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { isPostHogConfigured, posthog } from '../lib/posthog';
 
 export type StaffRole = 'owner' | 'manager' | 'editor' | 'fulfillment';
 export type UserRole = 'buyer' | StaffRole;
@@ -470,6 +472,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [hydrateFromSupabaseSession]);
 
+  // PostHog identity: the Supabase auth user id is the stable distinct id.
+  // Email and names are PII, so they go on the person as properties only.
+  // Demo/local users have no id and stay anonymous.
+  const identifiedIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!isPostHogConfigured) return;
+    const id = user?.id;
+    if (id) {
+      if (identifiedIdRef.current === id) return;
+      if (identifiedIdRef.current) {
+        // Switching directly between accounts
+        posthog.reset();
+      }
+      posthog.identify(id, {
+        email: user.email,
+        name: user.businessName,
+        role: user.role,
+        account_kind: user.accountKind,
+        business_type: user.businessType,
+      });
+      identifiedIdRef.current = id;
+    } else if (identifiedIdRef.current) {
+      // Transition out of an identified session
+      posthog.reset();
+      identifiedIdRef.current = null;
+    }
+  }, [user]);
+
   useEffect(() => {
     try {
       if (user) {
@@ -727,6 +757,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       };
     }
 
+    posthog.capture('user_logged_in', {
+      method: 'password',
+      role: hydrated?.role || 'buyer',
+      staff_portal: staffPortal,
+    });
+
     return {
       ok: true,
       role: hydrated?.role || 'buyer',
@@ -787,6 +823,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
         : prev
     );
+    posthog.capture('profile_setup_completed', {
+      account_kind: params.accountKind,
+      business_type: resolvedType,
+    });
     return { ok: true, role: user.role, needsOnboarding: false };
   };
 
@@ -834,6 +874,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (error) {
       return { ok: false, error: error.message };
     }
+
+    posthog.capture('user_signed_up', {
+      method: 'password',
+      account_kind: params.accountKind,
+      needs_email_confirmation: !data.session,
+    });
 
     if (data.session && data.user) {
       await supabase
@@ -994,6 +1040,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const loginAdminDemo = () => loginStaffDemo('owner');
 
   const logout = () => {
+    posthog.capture('user_logged_out');
     if (supabase) {
       void supabase.auth.signOut();
     }
