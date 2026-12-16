@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   ArrowRight,
   ArrowUpDown,
@@ -26,6 +26,7 @@ import { QuickViewModal } from '../components/QuickViewModal';
 import { CompareModal, CompareTray } from '../components/CompareModal';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { WmContainer, WmSurface } from '../components/ui/WatermelonContainer';
+import { getShopRouteFilters } from '../lib/shopRouteFilters.js';
 
 type SortOption =
   | 'recommended'
@@ -91,7 +92,10 @@ export function ShopPage() {
     canonicalPath: '/shop',
   });
   const { wishlist, recentlyViewed } = useShopPreferences();
-  const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const searchQuery = location.search.slice(1);
+  const resetShopFilters =
+    (location.state as { resetShopFilters?: boolean } | null)?.resetShopFilters === true;
 
   const [globalPack, setGlobalPack] = useState<PackSize>('500g');
   const [buyerFilter, setBuyerFilter] = useState<'All' | BuyerFocus>('All');
@@ -106,24 +110,13 @@ export function ShopPage() {
   const [compareOpen, setCompareOpen] = useState(false);
 
   useEffect(() => {
-    const q = searchParams.get('q');
-    const buyer = searchParams.get('buyer') as BuyerFocus | null;
-    const flavour = searchParams.get('flavour') as FlavourProfile | null;
-    const packParam = searchParams.get('pack') as PackSize | null;
-    const savedParam = searchParams.get('saved');
-
-    if (q !== null) setQuery(q);
-    if (buyer && BUYER_FILTERS.includes(buyer)) {
-      setBuyerFilter(buyer);
-    } else if (searchParams.toString() === '') {
-      setBuyerFilter('All');
-    }
-    if (flavour && FLAVOUR_FILTERS.includes(flavour)) setFlavourFilter(flavour);
-    if (packParam === '100g' || packParam === '500g' || packParam === '1kg') {
-      setGlobalPack(packParam);
-    }
-    setSavedOnly(savedParam === '1');
-  }, [searchParams]);
+    const filters = getShopRouteFilters(new URLSearchParams(searchQuery));
+    setQuery(filters.query);
+    setBuyerFilter(filters.buyerFilter);
+    setFlavourFilter(filters.flavourFilter);
+    setGlobalPack(filters.globalPack);
+    setSavedOnly(filters.savedOnly);
+  }, [searchQuery, resetShopFilters]);
 
   useEffect(() => {
     if (!mobileFilterOpen) return;

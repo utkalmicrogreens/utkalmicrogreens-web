@@ -49,37 +49,37 @@ const CATEGORY_MENU = [
     label: 'Mild & Nutty',
     detail: 'Sunflower · Broccoli · Amaranth',
     to: '/shop?flavour=Mild+%26+Nutty',
-    tint: 'bg-forest-soft',
+    icon: '/images/category-icons/mild-nutty.png',
   },
   {
     label: 'Peppery & Sharp',
     detail: 'Radish · Mustard · Methi',
     to: '/shop?flavour=Peppery+%26+Sharp',
-    tint: 'bg-haldi-soft',
+    icon: '/images/category-icons/peppery-sharp.png',
   },
   {
     label: 'Sweet & Fresh',
     detail: 'Pea Shoots · Wheatgrass',
     to: '/shop?flavour=Sweet+%26+Fresh',
-    tint: 'bg-stone',
+    icon: '/images/category-icons/sweet-fresh.png',
   },
   {
     label: '100 g Trial Punnets',
     detail: 'Try a single variety',
     to: '/shop?pack=100g',
-    tint: 'bg-forest-soft',
+    icon: '/images/category-icons/trial-punnets.png',
   },
   {
     label: '500 g Kitchen Packs',
     detail: 'Daily home & café use',
     to: '/shop?pack=500g',
-    tint: 'bg-stone',
+    icon: '/images/category-icons/kitchen-packs.png',
   },
   {
     label: '1 kg Bulk Trays',
     detail: 'Gyms & commercial kitchens',
     to: '/shop?pack=1kg',
-    tint: 'bg-haldi-soft',
+    icon: '/images/category-icons/bulk-trays.png',
   },
 ];
 
@@ -807,11 +807,12 @@ export function Layout() {
                         onClick={() => setCategoriesOpen(false)}
                         className="group flex items-start gap-2.5 p-2.5 rounded-xl hover:bg-paper transition-colors"
                       >
-                        <span
-                          className={`w-8 h-8 rounded-lg ${item.tint} inline-flex items-center justify-center shrink-0`}
-                        >
-                          <Leaf className="w-4 h-4 text-forest" aria-hidden="true" />
-                        </span>
+                        <img
+                          src={item.icon}
+                          alt=""
+                          className="w-12 h-12 object-contain shrink-0"
+                          aria-hidden="true"
+                        />
                         <span className="min-w-0">
                           <span className="block text-xs font-semibold text-ink group-hover:text-forest transition-colors">
                             {item.label}
@@ -829,6 +830,7 @@ export function Layout() {
                     </span>
                     <Link
                       to="/shop"
+                      state={{ resetShopFilters: true }}
                       onClick={() => setCategoriesOpen(false)}
                       className="inline-flex items-center gap-1 text-[11px] font-bold text-forest hover:text-forest-dark shrink-0"
                     >
