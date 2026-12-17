@@ -11,18 +11,18 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { formatINR, INDIAN_STATES, PACK_LABELS } from '../data/products';
+import { formatINR, INDIAN_STATES } from '../data/products';
 import { FREE_DELIVERY_THRESHOLD_INR, useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useCatalog } from '../context/CatalogContext';
 import { useLocationPin } from '../context/LocationContext';
 import { OrderType, useOrders } from '../context/OrdersContext';
 import {
-  sendOrderConfirmationEmail,
-  type OrderEmailPayload,
-} from '../lib/emailService';
+  orderConfirmation, type SavedReceipt,
+} from '../lib/checkoutReceipt';
+import { supabase } from '../lib/supabase';
 import { validateEmail } from '../lib/emailValidator';
-import { buildOrderTotals } from '../lib/pricing';
+import { buildOrderTotals, STANDARD_DELIVERY_FEE_INR } from '../lib/pricing';
 import { CHECKOUT_PAYMENT_MODEL } from '../lib/orderLifecycle';
 import { PaymentBadges } from '../components/icons/PaymentBadges';
 import { WmContainer, WmSurface } from '../components/ui/WatermelonContainer';
@@ -41,26 +41,19 @@ interface OrderConfirmation {
   summaryText: string;
 }
 
-type EmailStatus = 'idle' | 'sending' | 'sent' | 'failed' | 'duplicate';
-
-function createOrderNumber(): string {
-  const date = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-  const suffix =
-    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? crypto.randomUUID().replace(/-/g, '').slice(0, 6).toUpperCase()
-      : Math.random().toString(36).slice(2, 8).toUpperCase();
-  return `UG-${date}-${suffix}`;
+export function CheckoutPage() {
+  const { user } = useAuth();
+  return <BuyerCheckout key={user?.id || 'guest'} />;
 }
 
-export function CheckoutPage() {
+function BuyerCheckout() {
   const { items, pricing, subtotalINR, clearCart } = useCart();
   const { user } = useAuth();
   const { coupons } = useCatalog();
   const { pinCode: savedPin } = useLocationPin();
-  const { recordOrder } = useOrders();
+  const { refreshOrders } = useOrders();
 
   const isBulk = user?.accountKind === 'business';
-  const orderType: OrderType = isBulk ? 'bulk' : 'solo';
 
   const [contactName, setContactName] = useState(() =>
     !isBulk && user?.businessName ? user.businessName : ''
@@ -86,11 +79,42 @@ export function CheckoutPage() {
   const [appliedCouponCode, setAppliedCouponCode] = useState<string | null>(null);
   const [couponError, setCouponError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [emailStatus, setEmailStatus] = useState<EmailStatus>('idle');
-  const [emailError, setEmailError] = useState('');
-  const emailPayloadRef = useRef<OrderEmailPayload | null>(null);
   const submitLockRef = useRef(false);
-  const orderNumberRef = useRef<string>(createOrderNumber());
+  const attempt = useRef('');
+  const [attemptReady, setAttemptReady] = useState(false);
+  const storageKey = user?.id ? 'utkal-cod-attempt:' + user.id : '';
+  useEffect(() => {
+    if (!storageKey || !user?.id || !supabase) return;
+    const db = supabase;
+    let active = true;
+    async function prepare() {
+      if (!active) return;
+      const previous = localStorage.getItem(storageKey) ||
+        (!items.length && sessionStorage.getItem(storageKey + ':receipt')) || null;
+      attempt.current = previous || crypto.randomUUID();
+      localStorage.setItem(storageKey, attempt.current);
+      if (previous) {
+        const { data, error: lookupError } = await db.from('orders').select('*')
+          .eq('user_id', user!.id).eq('checkout_attempt', previous).maybeSingle();
+        if (!active) return;
+        if (lookupError) throw lookupError;
+        if (data) {
+          setConfirmed(orderConfirmation(data as SavedReceipt));
+          if (localStorage.getItem(storageKey + ':bag') === JSON.stringify(items)) clearCart();
+          sessionStorage.setItem(storageKey + ':receipt', previous);
+          localStorage.removeItem(storageKey + ':bag');
+          localStorage.removeItem(storageKey);
+        }
+      }
+      setAttemptReady(true);
+    }
+    const ready = navigator.locks
+      ? navigator.locks.request(storageKey, prepare) : prepare();
+    ready.catch(() => {
+      if (active) setError('Could not check your previous order. Refresh to retry.');
+    });
+    return () => { active = false; };
+  }, [storageKey, user?.id]);
 
   const appliedCoupon = appliedCouponCode
     ? coupons.find((c) => c.code === appliedCouponCode && c.active) || null
@@ -103,7 +127,7 @@ export function CheckoutPage() {
   const deliveryFeeINR =
     itemsAfterCouponINR === 0 || itemsAfterCouponINR >= FREE_DELIVERY_THRESHOLD_INR
       ? 0
-      : pricing.deliveryFeeEstimateINR;
+      : STANDARD_DELIVERY_FEE_INR;
   const orderTotals = useMemo(
     () =>
       buildOrderTotals({
@@ -156,18 +180,6 @@ export function CheckoutPage() {
       if (!contactName) setContactName(user.businessName);
     }
   }, [user?.email, user?.accountKind]);
-
-  const deliverConfirmationEmail = async (payload: OrderEmailPayload) => {
-    setEmailStatus('sending');
-    setEmailError('');
-    const result = await sendOrderConfirmationEmail(payload);
-    if (result.ok) {
-      setEmailStatus('sent');
-      return;
-    }
-    setEmailStatus('failed');
-    setEmailError(result.error || 'The email service did not confirm delivery.');
-  };
 
   if (confirmed) {
     return (
@@ -257,68 +269,6 @@ export function CheckoutPage() {
                 </li>
               ))}
             </ol>
-          </div>
-
-          <div
-            className={`mt-4 rounded-lg border px-3.5 py-2.5 text-xs ${
-              emailStatus === 'failed'
-                ? 'bg-terracotta/8 border-terracotta/25 text-terracotta'
-                : 'bg-paper border-line text-muted'
-            }`}
-            role={emailStatus === 'failed' ? 'alert' : 'status'}
-          >
-            {emailStatus === 'sending' && (
-              <span>Sending your confirmation email…</span>
-            )}
-            {emailStatus === 'sent' && (
-              <span>
-                Confirmation email sent to{' '}
-                <strong className="text-ink">{email.trim() || user?.email}</strong>.
-              </span>
-            )}
-            {emailStatus === 'duplicate' && (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span>
-                  This order was already saved earlier, so we did not create
-                  another one or send a second email automatically.
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (emailPayloadRef.current) {
-                      void deliverConfirmationEmail(emailPayloadRef.current);
-                    }
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 font-semibold text-forest hover:border-forest cursor-pointer"
-                >
-                  Send confirmation email
-                </button>
-              </div>
-            )}
-            {emailStatus === 'failed' && (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span title={emailError || undefined}>
-                  <strong className="font-semibold">Your order is saved.</strong>{' '}
-                  The confirmation email could not be sent right now. Our team
-                  can still see your order, and retrying only resends the email —
-                  it will not create another order.
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (emailPayloadRef.current) {
-                      void deliverConfirmationEmail(emailPayloadRef.current);
-                    }
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-terracotta/30 bg-surface px-3 py-1.5 font-semibold text-terracotta hover:border-terracotta cursor-pointer"
-                >
-                  Retry email
-                </button>
-              </div>
-            )}
-            {emailStatus === 'idle' && (
-              <span>Your order is saved. Email notification was not started.</span>
-            )}
           </div>
 
           <dl className="mt-4 rounded-lg border border-line bg-paper px-4 py-3 text-xs">
@@ -457,129 +407,38 @@ export function CheckoutPage() {
       return;
     }
 
-    const orderId = orderNumberRef.current;
-
-    const lines = pricing.lines
-      .map((line) => {
-        const badgePart = line.offerBadge ? ` [${line.offerBadge}]` : '';
-        return `- ${line.product.name} (${PACK_LABELS[line.item.packSize]})${badgePart} × ${line.item.quantity} = ${formatINR(line.lineFinalTotalINR)}`;
-      })
-      .join('\n');
-
     const inferredSchedule = pricing.lines.some((l) => l.cadence === 'twice-weekly')
       ? 'Twice-weekly supply'
       : pricing.lines.some((l) => l.cadence === 'weekly')
       ? 'Weekly auto-harvest'
       : 'One-time order';
     const finalSchedule = isBulk ? schedule : inferredSchedule;
-    const finalBusinessName = isBulk ? businessName.trim() : contactName.trim();
-    const finalBusinessType = isBulk ? businessType : 'Personal / Home';
-
-    const summaryText = [
-      `Utkal Microgreens — ${isBulk ? 'Bulk / B2B Order Request' : 'Home Order Request'} (${orderId})`,
-      `Payment: ${CHECKOUT_PAYMENT_MODEL.label} (no online payment collected)`,
-      isBulk ? `Business: ${finalBusinessName} (${finalBusinessType})` : null,
-      `Customer: ${contactName.trim()} | Phone: ${phone.trim()}${email ? ` | Email: ${email.trim()}` : ''}`,
-      `Delivery (India): ${addressLine.trim()}, ${city.trim()}, ${stateName} - ${pinCode.trim()}`,
-      isBulk && gstin.trim() ? `GSTIN: ${gstin.trim()}` : null,
-      `Schedule: ${finalSchedule}`,
-      ``,
-      `Items:`,
-      lines,
-      ``,
-      pricing.offerSavingsINR > 0
-        ? `Offer Savings: -${formatINR(pricing.offerSavingsINR)}`
-        : null,
-      discountINR > 0 && appliedCoupon
-        ? `Promo (${appliedCoupon.code}): -${formatINR(discountINR)}`
-        : null,
-      `Delivery: ${orderTotals.shippingINR === 0 ? 'Free' : formatINR(orderTotals.shippingINR)}`,
-      `Total due on delivery: ${formatINR(orderTotals.totalINR)} (0% GST — Fresh Produce)`,
-    ]
-      .filter((l) => l !== null)
-      .join('\n');
-
-    const orderItems = pricing.lines.map((line) => ({
-      productId: line.product.id,
-      productName: line.product.name,
-      packSize: line.item.packSize,
-      quantity: line.item.quantity,
-      unitPriceINR: line.effectiveUnitPriceINR,
-      cadence: line.cadence,
-      offerBadge: line.offerBadge || undefined,
-    }));
-
-    if (submitLockRef.current) return;
+    if (submitLockRef.current || !supabase || !attemptReady) return;
     submitLockRef.current = true;
     setSubmitting(true);
-
     try {
-      const savedOrder = await recordOrder({
-        orderId,
-        orderType,
-        businessName: finalBusinessName,
-        businessType: finalBusinessType,
-        contactName: contactName.trim(),
-        phone: phone.trim(),
-        gstin: isBulk && gstin.trim() ? gstin.trim() : undefined,
-        city: city.trim(),
-        addressLine: addressLine.trim(),
-        state: stateName,
-        pinCode: pinCode.trim(),
-        schedule: finalSchedule,
-        totalINR: orderTotals.totalINR,
-        subtotalINR: orderTotals.subtotalINR,
-        discountINR: orderTotals.discountINR,
-        shippingINR: orderTotals.shippingINR,
-        items: orderItems,
-      });
-
-      if (!savedOrder.ok) {
-        setError(savedOrder.error || 'We could not save your order. Please try again.');
+      localStorage.setItem(storageKey + ':bag', JSON.stringify(items));
+      const { data, error: saveError } = await supabase.rpc('place_cod_order', {
+        attempt: attempt.current, cart: items, promo: appliedCouponCode || '',
+        expected_total: finalTotalINR,
+        delivery: { name: contactName.trim(), phone: phoneDigits, business: isBulk ? businessName.trim() : '',
+          gstin: isBulk ? gstin.trim() : '', address: addressLine.trim(), city: city.trim(),
+          state: stateName, pin: pinCode.trim(), schedule: finalSchedule },
+      }).single();
+      if (saveError || !data) {
+        setError(saveError?.code === 'P0001' ? saveError.message : 'Could not confirm your order. Retry with this bag.');
         return;
       }
-
-      const emailPayload: OrderEmailPayload = {
-        orderId,
-        orderType,
-        customerName: contactName.trim(),
-        customerEmail: email.trim() || user.email,
-        customerPhone: phone.trim(),
-        businessName: isBulk ? finalBusinessName : undefined,
-        gstin: isBulk && gstin.trim() ? gstin.trim() : undefined,
-        city: `${addressLine.trim()}, ${city.trim()}`,
-        state: stateName,
-        pinCode: pinCode.trim(),
-        schedule: finalSchedule,
-        totalINR: orderTotals.totalINR,
-        items: orderItems,
-      };
-      emailPayloadRef.current = emailPayload;
-
-      setConfirmed({
-        orderId,
-        orderType,
-        recipientLabel: finalBusinessName,
-        city: city.trim(),
-        state: stateName,
-        pinCode: pinCode.trim(),
-        subtotalINR: orderTotals.subtotalINR,
-        discountINR: orderTotals.discountINR,
-        shippingINR: orderTotals.shippingINR,
-        totalINR: orderTotals.totalINR,
-        summaryText,
-      });
+      setConfirmed(orderConfirmation(data as SavedReceipt));
       clearCart();
-
-      if (savedOrder.duplicate) {
-        // The order already existed from an earlier attempt; never send a
-        // second confirmation email for the same reference.
-        setEmailStatus('duplicate');
-      } else {
-        // Email delivery is deliberately separate from order creation: a failed
-        // notification can be retried without inserting another order.
-        void deliverConfirmationEmail(emailPayload);
+      sessionStorage.setItem(storageKey + ':receipt', attempt.current);
+      if (localStorage.getItem(storageKey) === attempt.current) {
+        localStorage.removeItem(storageKey + ':bag');
+        localStorage.removeItem(storageKey);
       }
+      void refreshOrders();
+    } catch {
+      setError('Could not confirm your order. Refresh to check the saved order.');
     } finally {
       submitLockRef.current = false;
       setSubmitting(false);
@@ -699,14 +558,14 @@ export function CheckoutPage() {
 
             <div className={isBulk ? '' : 'sm:col-span-2'}>
               <label htmlFor="c-email" className="block text-xs font-semibold mb-1.5">
-                Email address (for harvest updates)
+                Account email
               </label>
               <div className="relative">
                 <input
                   id="c-email"
                   type="email"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  readOnly
                   placeholder="you@example.in"
                   className="w-full bg-paper border border-line rounded-lg pl-3.5 pr-9 py-2.5 text-sm focus:outline-none focus:border-forest"
                 />
@@ -1035,7 +894,7 @@ export function CheckoutPage() {
 
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || !attemptReady}
             className="mt-6 w-full bg-terracotta hover:bg-terracotta-hover disabled:opacity-60 text-white font-semibold text-sm px-6 py-3.5 rounded-xl transition-colors cursor-pointer active:scale-[0.99]"
           >
             {submitting

@@ -242,11 +242,12 @@ export function calculateCartPricing(
       : 0;
 
   // 2. Calculate total weight of non-kit items for wholesale volume slab
-  const standardWeightKg = items.reduce((sum, item) => {
+  const standardWeightGrams = items.reduce((sum, item) => {
     if (normalizeOfferTag(item.offerTag) === 'sample-kit') return sum;
-    return sum + packSizeToKg(item.packSize) * item.quantity;
+    return sum + Math.round(packSizeToKg(item.packSize) * 1000) * item.quantity;
   }, 0);
 
+  const standardWeightKg = standardWeightGrams / 1000;
   const volumeTier = getActiveWholesaleTier(standardWeightKg);
 
   // 3. Price every line consistently
@@ -295,7 +296,7 @@ export function calculateCartPricing(
     );
     const effectiveUnitPriceINR =
       discountPct > 0
-        ? Math.round(listUnitPriceINR * (1 - discountPct / 100))
+        ? Math.round(listUnitPriceINR * (100 - discountPct) / 100)
         : listUnitPriceINR;
     const lineFinalTotalINR = effectiveUnitPriceINR * item.quantity;
     linesFinalWithoutKitDiscount += lineFinalTotalINR;

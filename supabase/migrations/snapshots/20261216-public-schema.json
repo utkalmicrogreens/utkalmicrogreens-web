@@ -1,0 +1,1538 @@
+{
+  "tables": [
+    {
+      "tablename": "audit_logs",
+      "rowsecurity": true
+    },
+    {
+      "tablename": "coupons",
+      "rowsecurity": true
+    },
+    {
+      "tablename": "inquiries",
+      "rowsecurity": true
+    },
+    {
+      "tablename": "orders",
+      "rowsecurity": true
+    },
+    {
+      "tablename": "products",
+      "rowsecurity": true
+    },
+    {
+      "tablename": "profiles",
+      "rowsecurity": true
+    },
+    {
+      "tablename": "reviews",
+      "rowsecurity": true
+    },
+    {
+      "tablename": "site_settings",
+      "rowsecurity": true
+    }
+  ],
+  "columns": [
+    {
+      "table_name": "audit_logs",
+      "column_name": "id",
+      "ordinal_position": 1,
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": "gen_random_uuid()"
+    },
+    {
+      "table_name": "audit_logs",
+      "column_name": "actor_id",
+      "ordinal_position": 2,
+      "udt_name": "uuid",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "audit_logs",
+      "column_name": "actor_email",
+      "ordinal_position": 3,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "audit_logs",
+      "column_name": "action",
+      "ordinal_position": 4,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "audit_logs",
+      "column_name": "target",
+      "ordinal_position": 5,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "''::text"
+    },
+    {
+      "table_name": "audit_logs",
+      "column_name": "created_at",
+      "ordinal_position": 6,
+      "udt_name": "timestamptz",
+      "is_nullable": "NO",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "coupons",
+      "column_name": "code",
+      "ordinal_position": 1,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "coupons",
+      "column_name": "discount_percent",
+      "ordinal_position": 2,
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "coupons",
+      "column_name": "min_order_inr",
+      "ordinal_position": 3,
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "0"
+    },
+    {
+      "table_name": "coupons",
+      "column_name": "description",
+      "ordinal_position": 4,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "''::text"
+    },
+    {
+      "table_name": "coupons",
+      "column_name": "active",
+      "ordinal_position": 5,
+      "udt_name": "bool",
+      "is_nullable": "NO",
+      "column_default": "true"
+    },
+    {
+      "table_name": "coupons",
+      "column_name": "created_at",
+      "ordinal_position": 6,
+      "udt_name": "timestamptz",
+      "is_nullable": "NO",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "inquiries",
+      "column_name": "id",
+      "ordinal_position": 1,
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": "gen_random_uuid()"
+    },
+    {
+      "table_name": "inquiries",
+      "column_name": "inquiry_type",
+      "ordinal_position": 2,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "'home'::text"
+    },
+    {
+      "table_name": "inquiries",
+      "column_name": "name",
+      "ordinal_position": 3,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "inquiries",
+      "column_name": "business_name",
+      "ordinal_position": 4,
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": "''::text"
+    },
+    {
+      "table_name": "inquiries",
+      "column_name": "phone",
+      "ordinal_position": 5,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "inquiries",
+      "column_name": "state_name",
+      "ordinal_position": 6,
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": "'Odisha'::text"
+    },
+    {
+      "table_name": "inquiries",
+      "column_name": "weekly_volume",
+      "ordinal_position": 7,
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": "''::text"
+    },
+    {
+      "table_name": "inquiries",
+      "column_name": "message",
+      "ordinal_position": 8,
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": "''::text"
+    },
+    {
+      "table_name": "inquiries",
+      "column_name": "status",
+      "ordinal_position": 9,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "'New'::text"
+    },
+    {
+      "table_name": "inquiries",
+      "column_name": "created_at",
+      "ordinal_position": 10,
+      "udt_name": "timestamptz",
+      "is_nullable": "NO",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "orders",
+      "column_name": "id",
+      "ordinal_position": 1,
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": "gen_random_uuid()"
+    },
+    {
+      "table_name": "orders",
+      "column_name": "order_number",
+      "ordinal_position": 2,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "orders",
+      "column_name": "user_id",
+      "ordinal_position": 3,
+      "udt_name": "uuid",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "orders",
+      "column_name": "account_kind",
+      "ordinal_position": 4,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "'personal'::text"
+    },
+    {
+      "table_name": "orders",
+      "column_name": "customer_name",
+      "ordinal_position": 5,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "orders",
+      "column_name": "customer_phone",
+      "ordinal_position": 6,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "orders",
+      "column_name": "customer_email",
+      "ordinal_position": 7,
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": "''::text"
+    },
+    {
+      "table_name": "orders",
+      "column_name": "business_name",
+      "ordinal_position": 8,
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": "''::text"
+    },
+    {
+      "table_name": "orders",
+      "column_name": "gstin",
+      "ordinal_position": 9,
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": "''::text"
+    },
+    {
+      "table_name": "orders",
+      "column_name": "shipping_address",
+      "ordinal_position": 10,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "orders",
+      "column_name": "pin_code",
+      "ordinal_position": 11,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "orders",
+      "column_name": "state_name",
+      "ordinal_position": 12,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "'Odisha'::text"
+    },
+    {
+      "table_name": "orders",
+      "column_name": "items",
+      "ordinal_position": 13,
+      "udt_name": "jsonb",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "orders",
+      "column_name": "subtotal_inr",
+      "ordinal_position": 14,
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "orders",
+      "column_name": "discount_inr",
+      "ordinal_position": 15,
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "0"
+    },
+    {
+      "table_name": "orders",
+      "column_name": "shipping_inr",
+      "ordinal_position": 16,
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "0"
+    },
+    {
+      "table_name": "orders",
+      "column_name": "total_inr",
+      "ordinal_position": 17,
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "orders",
+      "column_name": "coupon_code",
+      "ordinal_position": 18,
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": "''::text"
+    },
+    {
+      "table_name": "orders",
+      "column_name": "payment_method",
+      "ordinal_position": 19,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "'UPI'::text"
+    },
+    {
+      "table_name": "orders",
+      "column_name": "status",
+      "ordinal_position": 20,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "'Received'::text"
+    },
+    {
+      "table_name": "orders",
+      "column_name": "created_at",
+      "ordinal_position": 21,
+      "udt_name": "timestamptz",
+      "is_nullable": "NO",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "products",
+      "column_name": "id",
+      "ordinal_position": 1,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "products",
+      "column_name": "slug",
+      "ordinal_position": 2,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "products",
+      "column_name": "name",
+      "ordinal_position": 3,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "products",
+      "column_name": "botanical_name",
+      "ordinal_position": 4,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "''::text"
+    },
+    {
+      "table_name": "products",
+      "column_name": "harvest_days",
+      "ordinal_position": 5,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "'8–10 days'::text"
+    },
+    {
+      "table_name": "products",
+      "column_name": "shelf_life_days",
+      "ordinal_position": 6,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "'7–9 days refrigerated'::text"
+    },
+    {
+      "table_name": "products",
+      "column_name": "storage_temp",
+      "ordinal_position": 7,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "'2°C – 4°C'::text"
+    },
+    {
+      "table_name": "products",
+      "column_name": "flavour",
+      "ordinal_position": 8,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "'Mild & Nutty'::text"
+    },
+    {
+      "table_name": "products",
+      "column_name": "flavour_note",
+      "ordinal_position": 9,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "''::text"
+    },
+    {
+      "table_name": "products",
+      "column_name": "description",
+      "ordinal_position": 10,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "''::text"
+    },
+    {
+      "table_name": "products",
+      "column_name": "key_nutrients",
+      "ordinal_position": 11,
+      "udt_name": "jsonb",
+      "is_nullable": "NO",
+      "column_default": "'[]'::jsonb"
+    },
+    {
+      "table_name": "products",
+      "column_name": "culinary_uses",
+      "ordinal_position": 12,
+      "udt_name": "jsonb",
+      "is_nullable": "NO",
+      "column_default": "'[]'::jsonb"
+    },
+    {
+      "table_name": "products",
+      "column_name": "buyer_focus",
+      "ordinal_position": 13,
+      "udt_name": "jsonb",
+      "is_nullable": "NO",
+      "column_default": "'[]'::jsonb"
+    },
+    {
+      "table_name": "products",
+      "column_name": "prices",
+      "ordinal_position": 14,
+      "udt_name": "jsonb",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "products",
+      "column_name": "image",
+      "ordinal_position": 15,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "products",
+      "column_name": "gallery",
+      "ordinal_position": 16,
+      "udt_name": "jsonb",
+      "is_nullable": "NO",
+      "column_default": "'[]'::jsonb"
+    },
+    {
+      "table_name": "products",
+      "column_name": "video_url",
+      "ordinal_position": 17,
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": "''::text"
+    },
+    {
+      "table_name": "products",
+      "column_name": "in_stock",
+      "ordinal_position": 18,
+      "udt_name": "bool",
+      "is_nullable": "NO",
+      "column_default": "true"
+    },
+    {
+      "table_name": "products",
+      "column_name": "updated_at",
+      "ordinal_position": 19,
+      "udt_name": "timestamptz",
+      "is_nullable": "NO",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "id",
+      "ordinal_position": 1,
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "email",
+      "ordinal_position": 2,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "full_name",
+      "ordinal_position": 3,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "''::text"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "phone",
+      "ordinal_position": 4,
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": "''::text"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "account_kind",
+      "ordinal_position": 5,
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "role",
+      "ordinal_position": 6,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "'customer'::text"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "business_name",
+      "ordinal_position": 7,
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": "''::text"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "business_type",
+      "ordinal_position": 8,
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": "''::text"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "gstin",
+      "ordinal_position": 9,
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": "''::text"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "default_pin",
+      "ordinal_position": 10,
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": "''::text"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "created_at",
+      "ordinal_position": 11,
+      "udt_name": "timestamptz",
+      "is_nullable": "NO",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "updated_at",
+      "ordinal_position": 12,
+      "udt_name": "timestamptz",
+      "is_nullable": "NO",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "reviews",
+      "column_name": "id",
+      "ordinal_position": 1,
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": "gen_random_uuid()"
+    },
+    {
+      "table_name": "reviews",
+      "column_name": "user_id",
+      "ordinal_position": 2,
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "reviews",
+      "column_name": "author_name",
+      "ordinal_position": 3,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "reviews",
+      "column_name": "author_city",
+      "ordinal_position": 4,
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": "''::text"
+    },
+    {
+      "table_name": "reviews",
+      "column_name": "account_kind",
+      "ordinal_position": 5,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "'personal'::text"
+    },
+    {
+      "table_name": "reviews",
+      "column_name": "product_id",
+      "ordinal_position": 6,
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "reviews",
+      "column_name": "rating",
+      "ordinal_position": 7,
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "reviews",
+      "column_name": "title",
+      "ordinal_position": 8,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "''::text"
+    },
+    {
+      "table_name": "reviews",
+      "column_name": "comment",
+      "ordinal_position": 9,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "reviews",
+      "column_name": "approved",
+      "ordinal_position": 10,
+      "udt_name": "bool",
+      "is_nullable": "NO",
+      "column_default": "false"
+    },
+    {
+      "table_name": "reviews",
+      "column_name": "featured_on_home",
+      "ordinal_position": 11,
+      "udt_name": "bool",
+      "is_nullable": "NO",
+      "column_default": "false"
+    },
+    {
+      "table_name": "reviews",
+      "column_name": "created_at",
+      "ordinal_position": 12,
+      "udt_name": "timestamptz",
+      "is_nullable": "NO",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "reviews",
+      "column_name": "photo_url",
+      "ordinal_position": 13,
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": "''::text"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "id",
+      "ordinal_position": 1,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "'global'::text"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "hero_headline",
+      "ordinal_position": 2,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "'Micro-greens grown to order for gyms, cafés, and kitchens across India.'::text"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "hero_subtext",
+      "ordinal_position": 3,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "'Cut-to-order shoots harvested in 5–12 days and packed dry at 2°C–4°C. Supplied in 100 g, 500 g, and 1 kg packs across India.'::text"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "dispatch_notice",
+      "ordinal_position": 4,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "'India-only cold-packed dispatch'::text"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "announcement_text",
+      "ordinal_position": 5,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "'Cut to order · Next harvest dispatch tomorrow 5:00 AM IST'::text"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "seo_title",
+      "ordinal_position": 6,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "'Fresh Microgreens in Bhubaneswar & Pan-India | Utkal Microgreens'::text"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "seo_description",
+      "ordinal_position": 7,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "'Order fresh cut-to-order microgreens from Utkal Microgreens in Bhubaneswar, Odisha. Chilled 2°C–4°C delivery in 100 g, 500 g, and 1 kg packs for homes, gyms, cafés, and commercial kitchens.'::text"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "ga4_measurement_id",
+      "ordinal_position": 8,
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "''::text"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "revision",
+      "ordinal_position": 9,
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "1"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "created_at",
+      "ordinal_position": 10,
+      "udt_name": "timestamptz",
+      "is_nullable": "NO",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "updated_at",
+      "ordinal_position": 11,
+      "udt_name": "timestamptz",
+      "is_nullable": "NO",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "updated_by",
+      "ordinal_position": 12,
+      "udt_name": "uuid",
+      "is_nullable": "YES",
+      "column_default": null
+    }
+  ],
+  "triggers": [
+    {
+      "rel": "auth.users",
+      "def": "CREATE TRIGGER on_auth_user_created AFTER INSERT ON auth.users FOR EACH ROW EXECUTE FUNCTION handle_new_user()",
+      "handler": "CREATE OR REPLACE FUNCTION public.handle_new_user()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\nbegin\r\n  insert into public.profiles (id, email, full_name, account_kind, role)\r\n  values (\r\n    new.id,\r\n    coalesce(new.email, ''),\r\n    coalesce(new.raw_user_meta_data->>'full_name', new.raw_user_meta_data->>'name', ''),\r\n    case\r\n      when new.raw_user_meta_data->>'account_kind' in ('personal', 'business')\r\n        then new.raw_user_meta_data->>'account_kind'\r\n      else null\r\n    end,\r\n    'customer'\r\n  )\r\n  on conflict (id) do nothing;\r\n  return new;\r\nend;\r\n$function$\n"
+    },
+    {
+      "rel": "products",
+      "def": "CREATE TRIGGER guard_editor_product_pricing_and_stock BEFORE UPDATE ON public.products FOR EACH ROW EXECUTE FUNCTION guard_editor_product_pricing_and_stock()",
+      "handler": "CREATE OR REPLACE FUNCTION public.guard_editor_product_pricing_and_stock()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog', 'public', 'auth', 'private'\nAS $function$\nBEGIN\n  IF private.current_user_role() = 'editor'\n     AND (\n       NEW.prices IS DISTINCT FROM OLD.prices\n       OR NEW.in_stock IS DISTINCT FROM OLD.in_stock\n     )\n  THEN\n    RAISE EXCEPTION USING\n      ERRCODE = '42501',\n      MESSAGE = 'Editor role cannot modify product prices or stock.';\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n"
+    },
+    {
+      "rel": "profiles",
+      "def": "CREATE TRIGGER guard_profile_role_change BEFORE UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION prevent_role_self_escalation()",
+      "handler": "CREATE OR REPLACE FUNCTION public.prevent_role_self_escalation()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'public', 'auth', 'private'\nAS $function$\nBEGIN\n  IF NEW.role IS DISTINCT FROM OLD.role THEN\n    IF auth.uid() IS NOT NULL AND private.current_user_role() <> 'owner' THEN\n      RAISE EXCEPTION 'Only an owner can change user roles.';\n    END IF;\n  END IF;\n  NEW.updated_at = now();\n  RETURN NEW;\nEND;\n$function$\n"
+    },
+    {
+      "rel": "site_settings",
+      "def": "CREATE TRIGGER touch_site_settings_metadata BEFORE INSERT OR UPDATE ON public.site_settings FOR EACH ROW EXECUTE FUNCTION touch_site_settings_metadata()",
+      "handler": "CREATE OR REPLACE FUNCTION public.touch_site_settings_metadata()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog', 'auth'\nAS $function$\nBEGIN\n  IF TG_OP = 'INSERT' THEN\n    NEW.created_at := now();\n    NEW.revision := 1;\n  ELSE\n    NEW.created_at := OLD.created_at;\n    NEW.revision := OLD.revision + 1;\n  END IF;\n\n  NEW.updated_at := now();\n  NEW.updated_by := auth.uid();\n  RETURN NEW;\nEND;\n$function$\n"
+    }
+  ],
+  "constraints": [
+    {
+      "rel": "audit_logs",
+      "conname": "audit_logs_actor_id_fkey",
+      "def": "FOREIGN KEY (actor_id) REFERENCES auth.users(id) ON DELETE SET NULL"
+    },
+    {
+      "rel": "audit_logs",
+      "conname": "audit_logs_pkey",
+      "def": "PRIMARY KEY (id)"
+    },
+    {
+      "rel": "coupons",
+      "conname": "coupons_discount_percent_check",
+      "def": "CHECK (((discount_percent >= 1) AND (discount_percent <= 80)))"
+    },
+    {
+      "rel": "coupons",
+      "conname": "coupons_min_order_inr_check",
+      "def": "CHECK ((min_order_inr >= 0))"
+    },
+    {
+      "rel": "coupons",
+      "conname": "coupons_pkey",
+      "def": "PRIMARY KEY (code)"
+    },
+    {
+      "rel": "inquiries",
+      "conname": "inquiries_pkey",
+      "def": "PRIMARY KEY (id)"
+    },
+    {
+      "rel": "inquiries",
+      "conname": "inquiries_status_check",
+      "def": "CHECK ((status = ANY (ARRAY['New'::text, 'Contacted'::text, 'Closed'::text])))"
+    },
+    {
+      "rel": "orders",
+      "conname": "orders_account_kind_check",
+      "def": "CHECK ((account_kind = ANY (ARRAY['personal'::text, 'business'::text])))"
+    },
+    {
+      "rel": "orders",
+      "conname": "orders_discount_inr_check",
+      "def": "CHECK ((discount_inr >= 0))"
+    },
+    {
+      "rel": "orders",
+      "conname": "orders_order_number_key",
+      "def": "UNIQUE (order_number)"
+    },
+    {
+      "rel": "orders",
+      "conname": "orders_pkey",
+      "def": "PRIMARY KEY (id)"
+    },
+    {
+      "rel": "orders",
+      "conname": "orders_shipping_inr_check",
+      "def": "CHECK ((shipping_inr >= 0))"
+    },
+    {
+      "rel": "orders",
+      "conname": "orders_status_check",
+      "def": "CHECK ((status = ANY (ARRAY['Received'::text, 'Harvesting'::text, 'Dispatched'::text, 'Delivered'::text, 'Cancelled'::text])))"
+    },
+    {
+      "rel": "orders",
+      "conname": "orders_subtotal_inr_check",
+      "def": "CHECK ((subtotal_inr >= 0))"
+    },
+    {
+      "rel": "orders",
+      "conname": "orders_total_inr_check",
+      "def": "CHECK ((total_inr >= 0))"
+    },
+    {
+      "rel": "orders",
+      "conname": "orders_user_id_fkey",
+      "def": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE SET NULL"
+    },
+    {
+      "rel": "products",
+      "conname": "products_pkey",
+      "def": "PRIMARY KEY (id)"
+    },
+    {
+      "rel": "products",
+      "conname": "products_slug_key",
+      "def": "UNIQUE (slug)"
+    },
+    {
+      "rel": "profiles",
+      "conname": "profiles_account_kind_check",
+      "def": "CHECK ((account_kind = ANY (ARRAY['personal'::text, 'business'::text])))"
+    },
+    {
+      "rel": "profiles",
+      "conname": "profiles_id_fkey",
+      "def": "FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE"
+    },
+    {
+      "rel": "profiles",
+      "conname": "profiles_pkey",
+      "def": "PRIMARY KEY (id)"
+    },
+    {
+      "rel": "profiles",
+      "conname": "profiles_role_check",
+      "def": "CHECK ((role = ANY (ARRAY['customer'::text, 'owner'::text, 'manager'::text, 'editor'::text, 'fulfillment'::text])))"
+    },
+    {
+      "rel": "reviews",
+      "conname": "reviews_account_kind_check",
+      "def": "CHECK ((account_kind = ANY (ARRAY['personal'::text, 'business'::text])))"
+    },
+    {
+      "rel": "reviews",
+      "conname": "reviews_comment_check",
+      "def": "CHECK ((char_length(TRIM(BOTH FROM comment)) >= 10))"
+    },
+    {
+      "rel": "reviews",
+      "conname": "reviews_pkey",
+      "def": "PRIMARY KEY (id)"
+    },
+    {
+      "rel": "reviews",
+      "conname": "reviews_product_id_fkey",
+      "def": "FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL"
+    },
+    {
+      "rel": "reviews",
+      "conname": "reviews_rating_check",
+      "def": "CHECK (((rating >= 1) AND (rating <= 5)))"
+    },
+    {
+      "rel": "reviews",
+      "conname": "reviews_user_id_fkey",
+      "def": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+    },
+    {
+      "rel": "site_settings",
+      "conname": "site_settings_id_check",
+      "def": "CHECK ((id = 'global'::text))"
+    },
+    {
+      "rel": "site_settings",
+      "conname": "site_settings_pkey",
+      "def": "PRIMARY KEY (id)"
+    },
+    {
+      "rel": "site_settings",
+      "conname": "site_settings_revision_check",
+      "def": "CHECK ((revision >= 1))"
+    },
+    {
+      "rel": "site_settings",
+      "conname": "site_settings_updated_by_fkey",
+      "def": "FOREIGN KEY (updated_by) REFERENCES auth.users(id) ON DELETE SET NULL"
+    }
+  ],
+  "indexes": [
+    {
+      "tablename": "audit_logs",
+      "indexname": "audit_logs_pkey",
+      "indexdef": "CREATE UNIQUE INDEX audit_logs_pkey ON public.audit_logs USING btree (id)"
+    },
+    {
+      "tablename": "coupons",
+      "indexname": "coupons_pkey",
+      "indexdef": "CREATE UNIQUE INDEX coupons_pkey ON public.coupons USING btree (code)"
+    },
+    {
+      "tablename": "inquiries",
+      "indexname": "inquiries_pkey",
+      "indexdef": "CREATE UNIQUE INDEX inquiries_pkey ON public.inquiries USING btree (id)"
+    },
+    {
+      "tablename": "orders",
+      "indexname": "orders_order_number_key",
+      "indexdef": "CREATE UNIQUE INDEX orders_order_number_key ON public.orders USING btree (order_number)"
+    },
+    {
+      "tablename": "orders",
+      "indexname": "orders_pkey",
+      "indexdef": "CREATE UNIQUE INDEX orders_pkey ON public.orders USING btree (id)"
+    },
+    {
+      "tablename": "products",
+      "indexname": "products_pkey",
+      "indexdef": "CREATE UNIQUE INDEX products_pkey ON public.products USING btree (id)"
+    },
+    {
+      "tablename": "products",
+      "indexname": "products_slug_key",
+      "indexdef": "CREATE UNIQUE INDEX products_slug_key ON public.products USING btree (slug)"
+    },
+    {
+      "tablename": "profiles",
+      "indexname": "profiles_pkey",
+      "indexdef": "CREATE UNIQUE INDEX profiles_pkey ON public.profiles USING btree (id)"
+    },
+    {
+      "tablename": "reviews",
+      "indexname": "reviews_pkey",
+      "indexdef": "CREATE UNIQUE INDEX reviews_pkey ON public.reviews USING btree (id)"
+    },
+    {
+      "tablename": "site_settings",
+      "indexname": "site_settings_pkey",
+      "indexdef": "CREATE UNIQUE INDEX site_settings_pkey ON public.site_settings USING btree (id)"
+    }
+  ],
+  "policies": [
+    {
+      "schemaname": "public",
+      "tablename": "audit_logs",
+      "policyname": "Owner and Manager can view audit logs",
+      "permissive": "PERMISSIVE",
+      "roles": "{public}",
+      "cmd": "SELECT",
+      "qual": "(private.current_user_role() = ANY (ARRAY['owner'::text, 'manager'::text]))",
+      "with_check": null
+    },
+    {
+      "schemaname": "public",
+      "tablename": "audit_logs",
+      "policyname": "Staff can append audit logs (no update or delete allowed)",
+      "permissive": "PERMISSIVE",
+      "roles": "{public}",
+      "cmd": "INSERT",
+      "qual": null,
+      "with_check": "(private.current_user_role() = ANY (ARRAY['owner'::text, 'manager'::text, 'editor'::text, 'fulfillment'::text]))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "coupons",
+      "policyname": "Anyone can read active coupons; staff read all",
+      "permissive": "PERMISSIVE",
+      "roles": "{public}",
+      "cmd": "SELECT",
+      "qual": "((active = true) OR (private.current_user_role() = ANY (ARRAY['owner'::text, 'manager'::text])))",
+      "with_check": null
+    },
+    {
+      "schemaname": "public",
+      "tablename": "coupons",
+      "policyname": "Owner and Manager manage coupons",
+      "permissive": "PERMISSIVE",
+      "roles": "{public}",
+      "cmd": "ALL",
+      "qual": "(private.current_user_role() = ANY (ARRAY['owner'::text, 'manager'::text]))",
+      "with_check": "(private.current_user_role() = ANY (ARRAY['owner'::text, 'manager'::text]))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "inquiries",
+      "policyname": "Anyone can submit contact or B2B inquiry",
+      "permissive": "PERMISSIVE",
+      "roles": "{public}",
+      "cmd": "INSERT",
+      "qual": null,
+      "with_check": "true"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "inquiries",
+      "policyname": "Owner and Manager manage inquiries",
+      "permissive": "PERMISSIVE",
+      "roles": "{public}",
+      "cmd": "SELECT",
+      "qual": "(private.current_user_role() = ANY (ARRAY['owner'::text, 'manager'::text]))",
+      "with_check": null
+    },
+    {
+      "schemaname": "public",
+      "tablename": "inquiries",
+      "policyname": "Owner and Manager update inquiries",
+      "permissive": "PERMISSIVE",
+      "roles": "{public}",
+      "cmd": "UPDATE",
+      "qual": "(private.current_user_role() = ANY (ARRAY['owner'::text, 'manager'::text]))",
+      "with_check": null
+    },
+    {
+      "schemaname": "public",
+      "tablename": "orders",
+      "policyname": "Authenticated buyers can create own orders",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "INSERT",
+      "qual": null,
+      "with_check": "((( SELECT auth.uid() AS uid) IS NOT NULL) AND (( SELECT auth.uid() AS uid) = user_id))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "orders",
+      "policyname": "Customers can cancel own pending order",
+      "permissive": "PERMISSIVE",
+      "roles": "{public}",
+      "cmd": "UPDATE",
+      "qual": "((auth.uid() = user_id) AND (status = 'Received'::text))",
+      "with_check": "((auth.uid() = user_id) AND (status = 'Cancelled'::text))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "orders",
+      "policyname": "Customers view own orders; staff view all",
+      "permissive": "PERMISSIVE",
+      "roles": "{public}",
+      "cmd": "SELECT",
+      "qual": "((auth.uid() = user_id) OR (private.current_user_role() = ANY (ARRAY['owner'::text, 'manager'::text, 'fulfillment'::text])))",
+      "with_check": null
+    },
+    {
+      "schemaname": "public",
+      "tablename": "orders",
+      "policyname": "Staff can update order status",
+      "permissive": "PERMISSIVE",
+      "roles": "{public}",
+      "cmd": "UPDATE",
+      "qual": "(private.current_user_role() = ANY (ARRAY['owner'::text, 'manager'::text, 'fulfillment'::text]))",
+      "with_check": null
+    },
+    {
+      "schemaname": "public",
+      "tablename": "products",
+      "policyname": "Anyone can read products",
+      "permissive": "PERMISSIVE",
+      "roles": "{public}",
+      "cmd": "SELECT",
+      "qual": "true",
+      "with_check": null
+    },
+    {
+      "schemaname": "public",
+      "tablename": "products",
+      "policyname": "Owner and Manager can delete products",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "DELETE",
+      "qual": "(private.current_user_role() = ANY (ARRAY['owner'::text, 'manager'::text]))",
+      "with_check": null
+    },
+    {
+      "schemaname": "public",
+      "tablename": "products",
+      "policyname": "Owner and Manager can insert products",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "INSERT",
+      "qual": null,
+      "with_check": "(private.current_user_role() = ANY (ARRAY['owner'::text, 'manager'::text]))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "products",
+      "policyname": "Owner, Manager, Editor can modify products",
+      "permissive": "PERMISSIVE",
+      "roles": "{public}",
+      "cmd": "UPDATE",
+      "qual": "(private.current_user_role() = ANY (ARRAY['owner'::text, 'manager'::text, 'editor'::text]))",
+      "with_check": null
+    },
+    {
+      "schemaname": "public",
+      "tablename": "profiles",
+      "policyname": "Users can update own profile (role guarded by trigger)",
+      "permissive": "PERMISSIVE",
+      "roles": "{public}",
+      "cmd": "UPDATE",
+      "qual": "((auth.uid() = id) OR (private.current_user_role() = 'owner'::text))",
+      "with_check": null
+    },
+    {
+      "schemaname": "public",
+      "tablename": "profiles",
+      "policyname": "Users can view own profile; staff can view all",
+      "permissive": "PERMISSIVE",
+      "roles": "{public}",
+      "cmd": "SELECT",
+      "qual": "((auth.uid() = id) OR (private.current_user_role() = ANY (ARRAY['owner'::text, 'manager'::text, 'fulfillment'::text])))",
+      "with_check": null
+    },
+    {
+      "schemaname": "public",
+      "tablename": "reviews",
+      "policyname": "Authenticated users can submit pending reviews",
+      "permissive": "PERMISSIVE",
+      "roles": "{public}",
+      "cmd": "INSERT",
+      "qual": null,
+      "with_check": "((auth.uid() = user_id) AND (approved = false) AND (featured_on_home = false))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "reviews",
+      "policyname": "Owner and Manager can delete reviews",
+      "permissive": "PERMISSIVE",
+      "roles": "{public}",
+      "cmd": "DELETE",
+      "qual": "(private.current_user_role() = ANY (ARRAY['owner'::text, 'manager'::text]))",
+      "with_check": null
+    },
+    {
+      "schemaname": "public",
+      "tablename": "reviews",
+      "policyname": "Owner and Manager moderate reviews",
+      "permissive": "PERMISSIVE",
+      "roles": "{public}",
+      "cmd": "UPDATE",
+      "qual": "(private.current_user_role() = ANY (ARRAY['owner'::text, 'manager'::text]))",
+      "with_check": null
+    },
+    {
+      "schemaname": "public",
+      "tablename": "reviews",
+      "policyname": "Public reads approved reviews; authors read own; staff reads al",
+      "permissive": "PERMISSIVE",
+      "roles": "{public}",
+      "cmd": "SELECT",
+      "qual": "((approved = true) OR (auth.uid() = user_id) OR (private.current_user_role() = ANY (ARRAY['owner'::text, 'manager'::text])))",
+      "with_check": null
+    },
+    {
+      "schemaname": "public",
+      "tablename": "site_settings",
+      "policyname": "Anyone can read public storefront settings",
+      "permissive": "PERMISSIVE",
+      "roles": "{anon,authenticated}",
+      "cmd": "SELECT",
+      "qual": "true",
+      "with_check": null
+    },
+    {
+      "schemaname": "public",
+      "tablename": "site_settings",
+      "policyname": "Owners and managers can create storefront settings",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "INSERT",
+      "qual": null,
+      "with_check": "(private.current_user_role() = ANY (ARRAY['owner'::text, 'manager'::text]))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "site_settings",
+      "policyname": "Owners and managers can update storefront settings",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "UPDATE",
+      "qual": "(private.current_user_role() = ANY (ARRAY['owner'::text, 'manager'::text]))",
+      "with_check": "(private.current_user_role() = ANY (ARRAY['owner'::text, 'manager'::text]))"
+    }
+  ],
+  "grants": [
+    {
+      "table_name": "site_settings",
+      "column_name": "announcement_text",
+      "grantee": "anon",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "announcement_text",
+      "grantee": "authenticated",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "announcement_text",
+      "grantee": "authenticated",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "announcement_text",
+      "grantee": "authenticated",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "created_at",
+      "grantee": "anon",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "created_at",
+      "grantee": "authenticated",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "dispatch_notice",
+      "grantee": "anon",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "dispatch_notice",
+      "grantee": "authenticated",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "dispatch_notice",
+      "grantee": "authenticated",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "dispatch_notice",
+      "grantee": "authenticated",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "ga4_measurement_id",
+      "grantee": "anon",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "ga4_measurement_id",
+      "grantee": "authenticated",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "ga4_measurement_id",
+      "grantee": "authenticated",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "ga4_measurement_id",
+      "grantee": "authenticated",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "hero_headline",
+      "grantee": "anon",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "hero_headline",
+      "grantee": "authenticated",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "hero_headline",
+      "grantee": "authenticated",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "hero_headline",
+      "grantee": "authenticated",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "hero_subtext",
+      "grantee": "anon",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "hero_subtext",
+      "grantee": "authenticated",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "hero_subtext",
+      "grantee": "authenticated",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "hero_subtext",
+      "grantee": "authenticated",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "id",
+      "grantee": "anon",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "id",
+      "grantee": "authenticated",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "id",
+      "grantee": "authenticated",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "id",
+      "grantee": "authenticated",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "revision",
+      "grantee": "anon",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "revision",
+      "grantee": "authenticated",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "seo_description",
+      "grantee": "anon",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "seo_description",
+      "grantee": "authenticated",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "seo_description",
+      "grantee": "authenticated",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "seo_description",
+      "grantee": "authenticated",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "seo_title",
+      "grantee": "anon",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "seo_title",
+      "grantee": "authenticated",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "seo_title",
+      "grantee": "authenticated",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "seo_title",
+      "grantee": "authenticated",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "updated_at",
+      "grantee": "anon",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "site_settings",
+      "column_name": "updated_at",
+      "grantee": "authenticated",
+      "privilege_type": "SELECT"
+    }
+  ]
+}

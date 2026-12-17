@@ -19,19 +19,21 @@ GRANT SELECT ON public.reviews TO anon, authenticated;
 GRANT INSERT, UPDATE, DELETE ON public.reviews TO authenticated;
 
 -- 4. Profiles (authenticated only; role escalation blocked by DB trigger + RLS)
-GRANT SELECT, UPDATE ON public.profiles TO authenticated;
+GRANT SELECT ON public.profiles TO authenticated;
+REVOKE UPDATE ON public.profiles FROM authenticated;
+GRANT UPDATE (full_name, phone, account_kind, business_name, business_type, gstin, default_pin, role) ON public.profiles TO authenticated;
 -- Edge Function uses the server-only service role to verify owners and upsert staff profiles.
 GRANT SELECT, INSERT, UPDATE ON public.profiles TO service_role;
 
 -- 5. Orders (checkout requires a signed-in buyer; RLS restricts read/update)
-REVOKE INSERT ON public.orders FROM anon;
-GRANT INSERT ON public.orders TO authenticated;
+REVOKE INSERT ON public.orders FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.orders TO authenticated;
 REVOKE UPDATE ON public.orders FROM authenticated;
 GRANT UPDATE (status) ON public.orders TO authenticated;
 
 -- 6. Inquiries (public contact & B2B quote submit; owner/manager read/update via RLS)
-GRANT INSERT ON public.inquiries TO anon, authenticated;
+REVOKE INSERT ON public.inquiries FROM anon, authenticated;
+GRANT INSERT (inquiry_type, name, business_name, phone, state_name, weekly_volume, message) ON public.inquiries TO anon, authenticated;
 GRANT SELECT, UPDATE ON public.inquiries TO authenticated;
 
 -- 7. Immutable Audit Logs (staff append-only; owner/manager read via RLS)

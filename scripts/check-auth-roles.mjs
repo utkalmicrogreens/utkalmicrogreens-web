@@ -24,7 +24,9 @@ async function readEnv(path) {
 }
 
 const appEnv = await readEnv('.env.local');
-const credentials = await readEnv('.auth-role-check.local');
+const credentials = process.argv.includes('--stdin')
+  ? parseEnv(await readFile('/dev/stdin', 'utf8'))
+  : await readEnv('.auth-role-check.local');
 const url = appEnv.VITE_SUPABASE_URL;
 const key = appEnv.VITE_SUPABASE_PUBLISHABLE_KEY || appEnv.VITE_SUPABASE_ANON_KEY;
 
@@ -39,7 +41,8 @@ const roleCases = [
   ['EDITOR', 'editor'],
   ['FULFILLMENT', 'fulfillment'],
 ];
-const missing = roleCases.flatMap(([name]) =>
+const selected = process.argv.includes('--staff') ? roleCases.filter(([name]) => name !== 'OWNER') : roleCases;
+const missing = selected.flatMap(([name]) =>
   ['EMAIL', 'PASSWORD'].filter((field) => !credentials[`AUTH_TEST_${name}_${field}`]).map((field) => `AUTH_TEST_${name}_${field}`)
 );
 
@@ -50,7 +53,7 @@ if (missing.length) {
 }
 
 let failures = 0;
-for (const [name, expectedRole] of roleCases) {
+for (const [name, expectedRole] of selected) {
   const email = credentials[`AUTH_TEST_${name}_EMAIL`].trim().toLowerCase();
   const password = credentials[`AUTH_TEST_${name}_PASSWORD`];
   const supabase = createClient(url, key, {
@@ -84,9 +87,9 @@ for (const [name, expectedRole] of roleCases) {
     failures += 1;
     console.log(`${expectedRole}: FAIL — request failed; check network access and Supabase configuration.`);
   } finally {
-    await supabase.auth.signOut().catch(() => {});
+    await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
   }
 }
 
-console.log(`\n${roleCases.length - failures}/${roleCases.length} role sign-ins passed.`);
+console.log(`\n${selected.length - failures}/${selected.length} role sign-ins passed.`);
 process.exitCode = failures ? 1 : 0;

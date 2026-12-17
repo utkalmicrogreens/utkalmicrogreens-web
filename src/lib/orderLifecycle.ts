@@ -77,7 +77,7 @@ export const ORDER_STATUS_META: Record<OrderStatus, OrderStatusMeta> = {
     shortLabel: 'Cancelled',
     customerLabel: 'Cancelled',
     customerDetail:
-      'This order was cancelled before harvest. No greens were cut and nothing is payable.',
+      'This order was cancelled. Nothing is payable.',
     staffHint: 'Closed. Cancelled orders cannot be reopened.',
   },
 };
@@ -158,7 +158,7 @@ export function canBuyerCancel(status: OrderStatus): boolean {
 
 export function getOrderPaymentLabel(status: OrderStatus): string {
   if (status === 'Cancelled') return 'Nothing payable';
-  if (status === 'Delivered') return 'Collected on delivery';
+  if (status === 'Delivered') return 'Payment on delivery';
   return 'Pay on delivery';
 }
 
@@ -193,9 +193,9 @@ export function getCustomerNextStep(status: OrderStatus): {
       };
     case 'Cancelled':
       return {
-        title: 'Nothing was cut or charged',
+        title: 'Order cancelled',
         detail:
-          'This order was cancelled before harvest. You can reorder the same items anytime.',
+          'You can reorder these items from your order history.',
       };
   }
 }

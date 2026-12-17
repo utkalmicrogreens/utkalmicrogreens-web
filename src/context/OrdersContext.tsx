@@ -40,16 +40,10 @@ export interface B2BOrder {
   state: string;
   pinCode: string;
   schedule: string;
+  cancelledFrom?: string;
   status: OrderStatus;
   totalINR: number;
   items: OrderLineItem[];
-}
-
-export interface RecordOrderInput extends Omit<B2BOrder, 'status' | 'createdAt'> {
-  addressLine?: string;
-  subtotalINR?: number;
-  discountINR?: number;
-  shippingINR?: number;
 }
 
 interface DbOrderRow {
@@ -61,6 +55,8 @@ interface DbOrderRow {
   business_name: string | null;
   gstin: string | null;
   shipping_address: string;
+  delivery_schedule?: string;
+  cancelled_from?: string;
   pin_code: string;
   state_name: string;
   items: OrderLineItem[];
@@ -93,8 +89,9 @@ function mapDbOrder(row: DbOrderRow): B2BOrder {
     city: row.shipping_address,
     state: row.state_name || 'Odisha',
     pinCode: row.pin_code,
-    schedule: isBulk ? 'Recurring / Bulk' : 'One-time order',
+    schedule: row.delivery_schedule || (isBulk ? 'Recurring / Bulk' : 'One-time order'),
     status: mapDbStatus(row.status),
+    cancelledFrom: row.cancelled_from,
     totalINR: row.total_inr,
     items: Array.isArray(row.items) ? row.items : [],
   };
@@ -135,12 +132,6 @@ interface OrdersContextValue {
   dismissLiveOrderAlert: () => void;
   ordersLoading: boolean;
   refreshOrders: () => Promise<void>;
-  recordOrder: (order: RecordOrderInput) => Promise<{
-    ok: boolean;
-    error?: string;
-    /** True when the same order number already existed and was safely reused. */
-    duplicate?: boolean;
-  }>;
   updateOrderStatus: (orderId: string, status: OrderStatus) => Promise<{ ok: boolean; error?: string }>;
   cancelOrder: (orderId: string) => Promise<{ ok: boolean; error?: string }>;
   seedTestOrders: () => void;
@@ -259,101 +250,6 @@ export function OrdersProvider({ children }: { children: React.ReactNode }) {
     };
   }, [user?.id, user?.role]);
 
-  const recordOrder = async (order: RecordOrderInput) => {
-    if (!supabase || !user?.id) {
-      return {
-        ok: false,
-        error: 'We could not reach the order service. Your bag is unchanged; please try again.',
-      };
-    }
-
-    const {
-      addressLine,
-      subtotalINR,
-      discountINR = 0,
-      shippingINR = 0,
-      ...orderDetails
-    } = order;
-    const createdAt = new Date().toISOString();
-    const deliveryAddress = [addressLine, order.city].filter(Boolean).join(', ');
-    const localRecord: B2BOrder = {
-      ...orderDetails,
-      city: deliveryAddress,
-      status: 'Pending',
-      createdAt,
-    };
-
-    try {
-      const isBulk = order.orderType === 'bulk';
-      const { error } = await supabase.from('orders').insert({
-        order_number: order.orderId,
-        user_id: user.id,
-        account_kind: isBulk ? 'business' : 'personal',
-        customer_name: order.contactName || order.businessName,
-        customer_phone: order.phone || 'Not provided',
-        customer_email: user.email,
-        business_name: isBulk ? order.businessName : '',
-        gstin: order.gstin || '',
-        shipping_address: deliveryAddress,
-        pin_code: order.pinCode,
-        state_name: order.state,
-        items: order.items,
-        subtotal_inr: subtotalINR ?? order.totalINR,
-        discount_inr: discountINR,
-        shipping_inr: shippingINR,
-        total_inr: order.totalINR,
-        status: 'Received',
-      });
-
-      if (error) {
-        // Retries and double-clicks reuse the same generated order number.
-        // If the first request actually reached Supabase, treat the unique-key
-        // collision as a confirmed save instead of creating a duplicate order.
-        const isDuplicateKey =
-          error.code === '23505' ||
-          /duplicate key|unique constraint/i.test(error.message);
-
-        if (isDuplicateKey) {
-          const { data: existing } = await supabase
-            .from('orders')
-            .select('*')
-            .eq('order_number', order.orderId)
-            .eq('user_id', user.id)
-            .maybeSingle();
-
-          if (existing) {
-            const confirmed = mapDbOrder(existing as DbOrderRow);
-            setMyOrders((prev) =>
-              prev.some((o) => o.orderId === confirmed.orderId)
-                ? prev
-                : [confirmed, ...prev]
-            );
-            setOrders((prev) =>
-              prev.some((o) => o.orderId === confirmed.orderId)
-                ? prev
-                : [confirmed, ...prev]
-            );
-            return { ok: true, duplicate: true };
-          }
-        }
-
-        return {
-          ok: false,
-          error: 'We could not save this order. Your bag is unchanged; please try again or contact support.',
-        };
-      }
-
-      setMyOrders((prev) => [localRecord, ...prev]);
-      setOrders((prev) => [localRecord, ...prev]);
-      return { ok: true };
-    } catch {
-      return {
-        ok: false,
-        error: 'A network error prevented us from saving this order. Your bag is unchanged; please try again.',
-      };
-    }
-  };
-
   const updateOrderStatus = async (
     orderId: string,
     status: OrderStatus
@@ -389,7 +285,7 @@ export function OrdersProvider({ children }: { children: React.ReactNode }) {
         .update({ status: toDbStatus(status) })
         .eq('order_number', orderId)
         .eq('status', toDbStatus(currentOrder.status))
-        .select('order_number,status')
+        .select('order_number,status,cancelled_from')
         .maybeSingle();
 
       if (error) {
@@ -404,8 +300,8 @@ export function OrdersProvider({ children }: { children: React.ReactNode }) {
       }
 
       const confirmedStatus = mapDbStatus(data.status);
-      setOrders((prev) => prev.map((order) => order.orderId === orderId ? { ...order, status: confirmedStatus } : order));
-      setMyOrders((prev) => prev.map((order) => order.orderId === orderId ? { ...order, status: confirmedStatus } : order));
+      setOrders((prev) => prev.map((order) => order.orderId === orderId ? { ...order, status: confirmedStatus, cancelledFrom: data.cancelled_from } : order));
+      setMyOrders((prev) => prev.map((order) => order.orderId === orderId ? { ...order, status: confirmedStatus, cancelledFrom: data.cancelled_from } : order));
       return { ok: true };
     } catch (error) {
       return {
@@ -447,10 +343,10 @@ export function OrdersProvider({ children }: { children: React.ReactNode }) {
     }
 
     setMyOrders((prev) =>
-      prev.map((o) => (o.orderId === orderId ? { ...o, status: 'Cancelled' } : o))
+      prev.map((o) => (o.orderId === orderId ? { ...o, status: 'Cancelled', cancelledFrom: 'Received' } : o))
     );
     setOrders((prev) =>
-      prev.map((o) => (o.orderId === orderId ? { ...o, status: 'Cancelled' } : o))
+      prev.map((o) => (o.orderId === orderId ? { ...o, status: 'Cancelled', cancelledFrom: 'Received' } : o))
     );
     return { ok: true };
   };
@@ -473,7 +369,6 @@ export function OrdersProvider({ children }: { children: React.ReactNode }) {
         dismissLiveOrderAlert,
         ordersLoading,
         refreshOrders,
-        recordOrder,
         updateOrderStatus,
         cancelOrder,
         seedTestOrders,

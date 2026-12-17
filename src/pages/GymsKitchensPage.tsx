@@ -28,7 +28,6 @@ import {
   WHOLESALE_TIERS,
 } from '../lib/pricing';
 import { supabase } from '../lib/supabase';
-import { sendInquiryAlertEmail } from '../lib/emailService';
 import { useCatalog } from '../context/CatalogContext';
 import { useCart } from '../context/CartContext';
 import { useReviews } from '../context/ReviewsContext';
@@ -349,16 +348,7 @@ export function GymsKitchensPage() {
       setQuoteSubmitted(true);
       showToast(`Custom farm rate request recorded (${refCode})`);
 
-      // Fire staff notification separately without blocking durable confirmation
-      void sendInquiryAlertEmail({
-        inquiryType: `B2B 15+ kg/week Chain Quote (${refCode})`,
-        name: quoteForm.businessName.trim(),
-        businessName: quoteForm.businessName.trim(),
-        phone: quoteForm.phone.trim(),
-        stateName: quoteForm.cityPin.trim() || 'India',
-        weeklyVolume: quoteForm.weeklyVolume,
-        message: `[Ref: ${refCode}] Custom 15+ kg/week chain quote request`,
-      });
+
     } catch {
       setQuoteError(
         'Network error while submitting your request. Your form details were kept — please try again.'

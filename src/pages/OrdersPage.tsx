@@ -335,11 +335,11 @@ export function OrdersPage() {
                         />
                         <div>
                           <p className="font-bold text-ink">
-                            This order was cancelled before harvest
+                            {order.cancelledFrom === 'Harvesting' ? 'Cancelled during harvest'
+                              : order.cancelledFrom === 'Received' ? 'Cancelled before harvest' : 'Order cancelled'}
                           </p>
                           <p className="text-xs text-muted mt-0.5">
-                            No micro-greens were cut for this reference and
-                            nothing is payable. You can reorder these exact items
+                            Nothing is payable. You can reorder these exact items
                             anytime below.
                           </p>
                         </div>

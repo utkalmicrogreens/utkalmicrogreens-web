@@ -440,11 +440,11 @@ export function AdminPage() {
   const handleDeleteCoupon = (code: string) =>
     runCatalogAction(() => deleteCoupon(code), `Deleted coupon "${code}".`, 'Deleted coupon', code);
 
-  const handleStaffRoleChange = async (email: string, fullName: string, role: StaffRole) => {
+  const handleStaffRoleChange = async (memberId: string | undefined, email: string, fullName: string, role: StaffRole) => {
     if (adminMutationBusy) return;
     setAdminMutationBusy(true);
     try {
-      const result = await assignStaffRole(email, fullName, role);
+      const result = await assignStaffRole(memberId, email, fullName, role);
       if (!result.ok) { flashNotice(`Could not update staff role: ${result.error || 'Please retry.'}`); return; }
       flashNotice(result.warning ? `Updated ${email}, but audit history did not save: ${result.warning}` : `Updated ${email} to ${ROLE_META[role].shortLabel}.`);
     } catch (error) {
@@ -452,11 +452,11 @@ export function AdminPage() {
     } finally { setAdminMutationBusy(false); }
   };
 
-  const handleRevokeStaff = async (email: string) => {
+  const handleRevokeStaff = async (memberId: string | undefined, email: string) => {
     if (adminMutationBusy) return;
     setAdminMutationBusy(true);
     try {
-      const result = await removeStaffMember(email);
+      const result = await removeStaffMember(memberId, email);
       if (!result.ok) { flashNotice(`Could not revoke access: ${result.error || 'Please retry.'}`); return; }
       flashNotice(result.warning ? `Revoked access for ${email}, but audit history did not save: ${result.warning}` : `Revoked access for ${email}.`);
     } catch (error) {
@@ -1726,7 +1726,7 @@ export function AdminPage() {
                                   value={m.role}
                                   onChange={(e) => {
                                     const nextRole = e.target.value as StaffRole;
-                                    void handleStaffRoleChange(m.email, m.fullName, nextRole);
+                                    void handleStaffRoleChange(m.id, m.email, m.fullName, nextRole);
                                   }}
                                   aria-label={`Role for ${m.email}`}
                                   className="h-9 bg-surface border border-line rounded-lg px-2.5 text-xs font-semibold text-ink"
@@ -1759,7 +1759,7 @@ export function AdminPage() {
                                     </button>
                                     <button
                                       type="button"
-                                      onClick={() => void handleRevokeStaff(m.email)}
+                                      onClick={() => void handleRevokeStaff(m.id, m.email)}
                                       aria-label={`Revoke ${m.email}`}
                                       className="p-2 text-muted hover:text-terracotta cursor-pointer"
                                     >
@@ -1805,7 +1805,7 @@ export function AdminPage() {
                                     value={m.role}
                                     onChange={(e) => {
                                       const nextRole = e.target.value as StaffRole;
-                                      void handleStaffRoleChange(m.email, m.fullName, nextRole);
+                                      void handleStaffRoleChange(m.id, m.email, m.fullName, nextRole);
                                     }}
                                     aria-label={`Role for ${m.email}`}
                                     className="h-9 bg-paper border border-line rounded-lg px-2.5 text-xs font-semibold text-ink"
@@ -1841,7 +1841,7 @@ export function AdminPage() {
                                 {!isRoot && (
                                   <button
                                     type="button"
-                                    onClick={() => void handleRevokeStaff(m.email)}
+                                    onClick={() => void handleRevokeStaff(m.id, m.email)}
                                     aria-label={`Revoke ${m.email}`}
                                     className="p-2 text-muted hover:text-terracotta cursor-pointer"
                                   >

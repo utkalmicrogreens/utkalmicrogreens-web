@@ -24,6 +24,7 @@ export interface AuthUser {
 }
 
 export interface StaffMember {
+  id?: string;
   email: string;
   fullName: string;
   role: StaffRole;
@@ -273,6 +274,7 @@ interface AuthContextValue {
   loginStaffDemo: (role: StaffRole) => void;
   logout: () => void;
   assignStaffRole: (
+    memberId: string | undefined,
     email: string,
     fullName: string,
     role: StaffRole
@@ -283,7 +285,7 @@ interface AuthContextValue {
     password: string;
     role: StaffRole;
   }) => Promise<{ ok: boolean; error?: string; warning?: string; provisionedLive?: boolean }>;
-  removeStaffMember: (email: string) => Promise<{ ok: boolean; error?: string; warning?: string }>;
+  removeStaffMember: (memberId: string | undefined, email: string) => Promise<{ ok: boolean; error?: string; warning?: string }>;
   logAudit: (action: string, target: string) => Promise<{ ok: boolean; error?: string }>;
 }
 
@@ -540,10 +542,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const refreshStaff = async () => {
       // Every staff role needs the directory to label audit-log actors
       // correctly; the Team Roles UI itself stays owner-only.
-      const { data, error } = await db.from('profiles').select('email, full_name, role, created_at')
+      const { data, error } = await db.from('profiles').select('id, email, full_name, role, created_at')
         .in('role', ['owner', 'manager', 'editor', 'fulfillment']).order('created_at', { ascending: true });
       if (!active || error || !Array.isArray(data)) return;
       setStaffMembers(data.filter((row) => isStaffRole(mapDbRole(row.role))).map((row) => ({
+        id: String(row.id),
         email: String(row.email || '').toLowerCase(),
         fullName: String(row.full_name || '').trim() || deriveNameFromEmail(String(row.email || 'staff@utkalgreens.in')),
         role: mapDbRole(row.role) as StaffRole, active: true, assignedBy: 'supabase-db',
@@ -1041,6 +1044,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const assignStaffRole = async (
+    memberId: string | undefined,
     email: string,
     fullName: string,
     role: StaffRole
@@ -1048,6 +1052,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!permissions.canManageTeamRoles) {
       return { ok: false, error: 'Only the Owner can assign staff roles.' };
     }
+    if (!memberId) return { ok: false, error: "Refresh the team directory before changing access." };
     const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail || !cleanEmail.includes('@')) {
       return { ok: false, error: 'Enter a valid staff email address.' };
@@ -1065,7 +1070,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { data, error } = await supabase
       .from('profiles')
       .update({ role, full_name: cleanName })
-      .eq('email', cleanEmail)
+      .eq('id', memberId)
       .select('id')
       .maybeSingle();
     if (error || !data) {
@@ -1073,10 +1078,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     setStaffMembers((prev) => {
-      const exists = prev.some((m) => m.email.toLowerCase() === cleanEmail);
+      const exists = prev.some((m) => m.id === memberId);
       if (exists) {
         return prev.map((m) =>
-          m.email.toLowerCase() === cleanEmail
+          m.id === memberId
             ? { ...m, fullName: cleanName, role, active: true }
             : m
         );
@@ -1084,7 +1089,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return [
         ...prev,
         {
-          email: cleanEmail,
+          id: memberId, email: cleanEmail,
           fullName: cleanName,
           role,
           active: true,
@@ -1162,7 +1167,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const createdAt = new Date().toISOString();
       setStaffMembers((prev) => [
         ...prev.filter((member) => member.email.toLowerCase() !== cleanEmail),
-        { email: cleanEmail, fullName: params.fullName.trim() || deriveNameFromEmail(cleanEmail), role: params.role, active: true, assignedBy: user.email, createdAt },
+        { id: data.userId, email: cleanEmail, fullName: params.fullName.trim() || deriveNameFromEmail(cleanEmail), role: params.role, active: true, assignedBy: user.email, createdAt },
       ]);
       const audit = await logAudit(`Created ${ROLE_META[params.role].shortLabel} staff account`, cleanEmail);
       return { ok: true, warning: audit.ok ? undefined : audit.error, provisionedLive: true };
@@ -1171,15 +1176,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { ok: false, error: 'Staff accounts must be created through a live Supabase owner session.' };
   };
 
-  const removeStaffMember = async (email: string): Promise<{ ok: boolean; error?: string; warning?: string }> => {
+  const removeStaffMember = async (memberId: string | undefined, email: string): Promise<{ ok: boolean; error?: string; warning?: string }> => {
     if (!permissions.canManageTeamRoles) return { ok: false, error: 'Only the Owner can revoke staff access.' };
+    if (!memberId) return { ok: false, error: "Refresh the team directory before changing access." };
     const clean = email.toLowerCase();
     if (clean === ROOT_OWNER_EMAIL) return { ok: false, error: 'Root owner access cannot be revoked here.' };
     if (!supabase || !user?.id || user.isDemo) return { ok: false, error: 'A live Supabase owner session is required to revoke staff access.' };
-    const { data, error } = await supabase.from('profiles').update({ role: 'customer' }).eq('email', clean).in('role', ['owner', 'manager', 'editor', 'fulfillment']).select('id').maybeSingle();
+    const { data, error } = await supabase.from('profiles').update({ role: 'customer' }).eq('id', memberId).in('role', ['owner', 'manager', 'editor', 'fulfillment']).select('id').maybeSingle();
     if (error || !data) return { ok: false, error: error?.message || 'No staff profile was changed. Refresh and retry.' };
     setStaffMembers((prev) =>
-      prev.filter((m) => m.email.toLowerCase() !== clean)
+      prev.filter((m) => m.id !== memberId)
     );
     const audit = await logAudit('Revoked staff access', clean);
     return { ok: true, warning: audit.ok ? undefined : audit.error };

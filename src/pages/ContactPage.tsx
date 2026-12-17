@@ -15,7 +15,6 @@ import {
 import { INDIAN_STATES } from '../data/products';
 import { BRAND_PROMISES } from '../data/policies';
 import { supabase } from '../lib/supabase';
-import { sendInquiryAlertEmail } from '../lib/emailService';
 import { useToast } from '../context/ToastContext';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { WmContainer, WmSurface } from '../components/ui/WatermelonContainer';
@@ -93,15 +92,7 @@ export function ContactPage() {
       setSubmitted(true);
       showToast(`Inquiry recorded (${refCode})`);
 
-      // Send email notification separately without blocking durable confirmation
-      void sendInquiryAlertEmail({
-        inquiryType: `${activeInquiryLabel} (${refCode})`,
-        name: name.trim(),
-        businessName: business.trim() || undefined,
-        phone: phone.trim(),
-        stateName,
-        message: `[Ref: ${refCode}] ${message.trim() || 'No additional notes'}`,
-      });
+
     } catch {
       setSubmitError(
         'Network error while sending your message. Your text has been kept — please try again.'
