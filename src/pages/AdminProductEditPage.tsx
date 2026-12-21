@@ -12,7 +12,7 @@ import {
   Star,
   Trash2,
   Upload,
-} from 'lucide-react';
+} from '../components/icons/FarmIcons';
 import {
   BuyerFocus,
   FlavourProfile,

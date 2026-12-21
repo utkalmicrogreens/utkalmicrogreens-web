@@ -10,7 +10,7 @@ import {
   Search,
   SlidersHorizontal,
   X,
-} from 'lucide-react';
+} from '../components/icons/FarmIcons';
 import {
   BuyerFocus,
   FlavourProfile,
@@ -395,7 +395,7 @@ export function ShopPage() {
                   onClick={() => setViewMode('grid')}
                   aria-label="Grid view"
                   aria-pressed={viewMode === 'grid'}
-                  className={`p-2 rounded-md transition-colors cursor-pointer ${
+                  className={`size-10 grid place-items-center rounded-md transition-colors cursor-pointer ${
                     viewMode === 'grid'
                       ? 'bg-forest text-white'
                       : 'text-muted hover:text-ink'
@@ -408,7 +408,7 @@ export function ShopPage() {
                   onClick={() => setViewMode('list')}
                   aria-label="List view"
                   aria-pressed={viewMode === 'list'}
-                  className={`p-2 rounded-md transition-colors cursor-pointer ${
+                  className={`size-10 grid place-items-center rounded-md transition-colors cursor-pointer ${
                     viewMode === 'list'
                       ? 'bg-forest text-white'
                       : 'text-muted hover:text-ink'
@@ -671,7 +671,7 @@ export function ShopPage() {
               type="button"
               onClick={() => setMobileFilterOpen(false)}
               aria-label="Close filters"
-              className="w-9 h-9 rounded-lg border border-line bg-paper inline-flex items-center justify-center text-ink"
+              className="w-10 h-10 rounded-lg border border-line bg-paper inline-flex items-center justify-center text-ink"
             >
               <X className="w-4 h-4" />
             </button>

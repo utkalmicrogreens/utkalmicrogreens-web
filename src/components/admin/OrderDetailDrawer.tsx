@@ -7,7 +7,7 @@ import {
   Truck,
   User,
   X,
-} from 'lucide-react';
+} from '../icons/FarmIcons';
 import { B2BOrder, OrderStatus } from '../../context/OrdersContext';
 import { ORDER_STATUS_META } from '../../lib/orderLifecycle';
 import { formatINR } from '../../data/products';

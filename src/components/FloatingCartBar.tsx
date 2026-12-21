@@ -1,5 +1,5 @@
 import { useLocation } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight } from './icons/FarmIcons';
 import {
   FREE_DELIVERY_THRESHOLD_INR,
   useCart,

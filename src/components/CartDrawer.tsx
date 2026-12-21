@@ -12,7 +12,7 @@ import {
   Trash2,
   Truck,
   X,
-} from 'lucide-react';
+} from './icons/FarmIcons';
 import {
   FREE_DELIVERY_THRESHOLD_INR,
   useCart,
@@ -157,7 +157,7 @@ export function CartDrawer() {
         {/* Drawer Header */}
         <div className="px-5 py-4 bg-surface border-b border-line flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <ShoppingBag className="w-5 h-5 text-forest" aria-hidden="true" />
+            <ShoppingBag active={totalCount > 0} className="w-5 h-5 text-forest" aria-hidden="true" />
             <h2
               id="cart-drawer-title"
               className="text-lg font-semibold text-ink"
@@ -310,7 +310,7 @@ export function CartDrawer() {
                             removeItem(item.productId, item.packSize, opts)
                           }
                           aria-label={`Remove ${product.name}`}
-                          className="p-1.5 text-muted hover:text-terracotta transition-colors cursor-pointer"
+                          className="size-10 shrink-0 grid place-items-center text-muted hover:text-terracotta transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -329,7 +329,7 @@ export function CartDrawer() {
                               )
                             }
                             aria-label={`Decrease ${product.name} quantity`}
-                            className="p-1.5 text-ink hover:bg-stone transition-colors cursor-pointer"
+                            className="size-10 shrink-0 grid place-items-center text-ink hover:bg-stone transition-colors cursor-pointer"
                           >
                             <Minus className="w-3.5 h-3.5" />
                           </button>
@@ -347,7 +347,7 @@ export function CartDrawer() {
                               )
                             }
                             aria-label={`Increase ${product.name} quantity`}
-                            className="p-1.5 text-ink hover:bg-stone transition-colors cursor-pointer"
+                            className="size-10 shrink-0 grid place-items-center text-ink hover:bg-stone transition-colors cursor-pointer"
                           >
                             <Plus className="w-3.5 h-3.5" />
                           </button>

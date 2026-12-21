@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, BellRing, X } from 'lucide-react';
+import { ArrowRight, BellRing, X } from '../icons/FarmIcons';
 import { isStaffRole, useAuth } from '../../context/AuthContext';
 import { useOrders } from '../../context/OrdersContext';
 import { formatINR } from '../../data/products';

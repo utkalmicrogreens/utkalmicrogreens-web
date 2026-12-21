@@ -1,16 +1,13 @@
-import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   Check,
-  Clock,
   Droplets,
-  MapPin,
   Snowflake,
   ThermometerSnowflake,
   X,
-} from 'lucide-react';
-import { useLocationPin } from '../context/LocationContext';
+} from '../components/icons/FarmIcons';
+import { DeliveryCheck } from '../components/DeliveryCheck';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { WmContainer, WmSurface } from '../components/ui/WatermelonContainer';
 import {
@@ -78,7 +75,7 @@ const COMPARISON_ROWS = [
   },
   {
     factor: 'Freshness Accountability',
-    utkal: 'Harvest batch date on every pack + 6-hour replacement SLA',
+    utkal: 'Harvest batch date on every pack + 6-hour window to report freshness issues',
     supermarket: 'No harvest date; "no return on perishables" policy',
   },
 ] as const;
@@ -102,29 +99,15 @@ const STORAGE_TIPS = [
 ] as const;
 
 export function HowItWorksPage() {
-  const { pinCode, deliveryInfo, updatePinCode } = useLocationPin();
   usePageMeta({
     title: 'How Our 5:00 AM Dry-Cut Harvest & Cold Chain Works | Utkal Microgreens',
     description:
       'See how Utkal Microgreens grows indoor microgreens in Bhubaneswar, harvests dry at 5:00 AM, and dispatches chilled at 2°C–4°C across India.',
     canonicalPath: '/how-it-works',
   });
-  const [pinInput, setPinInput] = useState(pinCode);
-  const [pinError, setPinError] = useState('');
-
-  const handlePinCheck = (e: React.FormEvent) => {
-    e.preventDefault();
-    const res = updatePinCode(pinInput);
-    if (!res.ok) {
-      setPinError(res.message);
-    } else {
-      setPinError('');
-    }
-  };
-
   return (
     <div className="bg-paper">
-      {/* 1. EDITORIAL HERO + LIVE PIN DELIVERY WINDOW CHECKER */}
+      {/* 1. EDITORIAL HERO + DELIVERY ESTIMATES */}
       <section className="bg-paper border-b border-line">
         <WmContainer className="py-10 sm:py-14 lg:py-16">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
@@ -133,10 +116,9 @@ export function HowItWorksPage() {
                 Bhubaneswar Indoor Farm → Pan-India Cold Chain
               </p>
               <h1 className="mt-2 text-3xl sm:text-5xl font-bold text-ink leading-[1.08] tracking-tight">
-                Cut dry at 5:00 AM. At your door chilled at 2°C–4°C.
+                Cut at 5:00 AM and packed cold in Bhubaneswar.
               </h1>
               <p className="mt-4 text-muted text-base sm:text-lg leading-relaxed max-w-2xl">
-                Most greens lose half their crunch sitting in cold storage for days.
                 We sow coco-peat trays against live demand for both{' '}
                 <strong className="text-ink">home kitchens (100 g punnets)</strong>{' '}
                 and <strong className="text-ink">gyms &amp; commercial kitchens (500 g / 1 kg trays)</strong>,
@@ -159,69 +141,8 @@ export function HowItWorksPage() {
               </div>
             </div>
 
-            {/* Live PIN Cold-Chain ETA Checker */}
             <WmSurface className="lg:col-span-5 p-5 sm:p-6">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-forest">
-                <MapPin className="w-4 h-4 text-terracotta shrink-0" aria-hidden="true" />
-                <span>Check Your Cold-Chain Dispatch Window</span>
-              </div>
-              <p className="mt-1.5 text-xs sm:text-sm text-muted leading-relaxed">
-                Enter your 6-digit Indian PIN code to see your exact delivery ETA
-                from our Bhubaneswar grow facility.
-              </p>
-
-              <form onSubmit={handlePinCheck} className="mt-4 flex gap-2">
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={6}
-                  value={pinInput}
-                  onChange={(e) => {
-                    setPinInput(e.target.value.replace(/\D/g, '').slice(0, 6));
-                    if (pinError) setPinError('');
-                  }}
-                  placeholder="e.g. 751024 or 560001"
-                  aria-label="Enter 6-digit Indian PIN code"
-                  className="flex-1 min-w-0 min-h-[46px] px-3.5 rounded-lg border border-line bg-paper text-sm text-ink placeholder:text-muted/70 tabular-nums focus:outline-none focus:border-forest"
-                />
-                <button
-                  type="submit"
-                  className="min-h-[46px] px-4 sm:px-5 rounded-lg bg-forest hover:bg-forest-dark text-white font-bold text-sm transition-colors cursor-pointer shrink-0"
-                >
-                  Check ETA
-                </button>
-              </form>
-
-              {pinError && (
-                <p className="mt-2.5 text-xs font-medium text-terracotta">
-                  {pinError}
-                </p>
-              )}
-
-              {deliveryInfo && !pinError && (
-                <div className="mt-4 rounded-xl bg-forest-soft/65 border border-forest/20 p-3.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-forest uppercase tracking-wider">
-                      {deliveryInfo.regionLabel} · PIN {deliveryInfo.pinCode}
-                    </span>
-                    <span className="px-2 py-0.5 rounded-md bg-haldi-soft text-haldi text-xs font-bold tabular-nums">
-                      {deliveryInfo.etaShort}
-                    </span>
-                  </div>
-                  <p className="mt-1.5 text-xs text-ink leading-relaxed">
-                    {deliveryInfo.message}
-                  </p>
-                </div>
-              )}
-
-              {!deliveryInfo && !pinError && (
-                <div className="mt-4 pt-3.5 border-t border-line flex items-center gap-2 text-xs text-muted">
-                  <Clock className="w-3.5 h-3.5 text-forest shrink-0" aria-hidden="true" />
-                  <span>
-                    Odisha: Next-day 7 AM · Metros: 24–36 hrs · Pan-India: 36–48 hrs
-                  </span>
-                </div>
-              )}
+              <DeliveryCheck />
             </WmSurface>
           </div>
         </WmContainer>
@@ -348,7 +269,7 @@ export function HowItWorksPage() {
             </div>
             <div className="inline-flex items-center gap-2 text-xs font-semibold text-forest">
               <FreshnessAssuredIcon className="w-6 h-6 shrink-0" />
-              <span>6-hour replacement SLA on every dispatch</span>
+              <span>Report freshness issues within 6 hours of delivery</span>
             </div>
           </div>
 

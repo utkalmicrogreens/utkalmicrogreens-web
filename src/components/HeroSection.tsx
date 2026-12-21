@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Leaf } from 'lucide-react';
+import { ArrowRight, Check, Leaf } from './icons/FarmIcons';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -11,28 +11,33 @@ const TRUST_POINTS = [
 const HERO_SLIDES = [
   {
     src: '/images/carousel-gym.webp',
+    height: 805,
     alt: 'Fresh microgreens served with a smoothie and meal-prep bowl',
   },
   {
     src: '/images/carousel-kitchen.webp',
+    height: 805,
     alt: 'Chef finishing a dish with fresh microgreens',
   },
   {
     src: '/images/carousel-farm.webp',
-    alt: 'Microgreens growing on indoor farm racks in Odisha',
+    height: 669,
+    alt: 'Illustration of microgreens on indoor growing racks',
   },
 ];
 
 /** Full-bleed, green-blended storefront hero. Uses the local gym image so it works in Vite. */
 export function HeroSection({ headline, subtext }: { headline?: string; subtext?: string }) {
   const [slide, setSlide] = useState(0);
+  const [paused, setPaused] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
   useEffect(() => {
+    if (paused) return;
     const timer = window.setInterval(() => {
       setSlide((current) => (current + 1) % HERO_SLIDES.length);
     }, 5000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [paused]);
 
   return (
     <section className="ug-blended-hero relative isolate flex overflow-hidden bg-forest-hero text-white">
@@ -41,8 +46,8 @@ export function HeroSection({ headline, subtext }: { headline?: string; subtext?
         key={HERO_SLIDES[slide].src}
         src={HERO_SLIDES[slide].src}
         alt={HERO_SLIDES[slide].alt}
-        width={1600}
-        height={1000}
+        width={1200}
+        height={HERO_SLIDES[slide].height}
         fetchPriority="high"
         loading="eager"
         decoding="async"
@@ -85,7 +90,7 @@ export function HeroSection({ headline, subtext }: { headline?: string; subtext?
               to="/gyms-and-kitchens"
               className="inline-flex min-h-12 items-center justify-center rounded-full border border-white/65 px-6 text-sm font-semibold text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
             >
-              View Catalog
+              Bulk orders
             </Link>
           </div>
 
@@ -97,9 +102,15 @@ export function HeroSection({ headline, subtext }: { headline?: string; subtext?
                 onClick={() => setSlide(index)}
                 aria-label={`Show hero image ${index + 1} of ${HERO_SLIDES.length}`}
                 aria-pressed={slide === index}
-                className={`h-2 rounded-full transition-[width,background-color] ${slide === index ? 'w-7 bg-white' : 'w-2 bg-white/50 hover:bg-white/80'}`}
-              />
+                className="flex min-h-6 min-w-6 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+              >
+                <span aria-hidden="true" className={`h-2 rounded-full transition-[width,background-color] ${slide === index ? 'w-7 bg-white' : 'w-2 bg-white/50'}`} />
+              </button>
             ))}
+            <button type="button" onClick={() => setPaused(!paused)}
+              className="min-h-6 px-2 text-xs text-white underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
+              {paused ? 'Play' : 'Pause'}
+            </button>
           </div>
         </div>
       </div>

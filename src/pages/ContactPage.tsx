@@ -11,7 +11,7 @@ import {
   PackageSearch,
   Phone,
   ShieldCheck,
-} from 'lucide-react';
+} from '../components/icons/FarmIcons';
 import { INDIAN_STATES } from '../data/products';
 import { BRAND_PROMISES } from '../data/policies';
 import { supabase } from '../lib/supabase';
@@ -179,8 +179,7 @@ export function ContactPage() {
                   Existing Order or Quality Issue
                 </h2>
                 <p className="mt-1.5 text-xs text-muted leading-relaxed">
-                  Track your chilled crate status live or send a photo within 6
-                  hours of delivery for an instant next-cut replacement.
+                  {BRAND_PROMISES.replacementSummary}
                 </p>
               </div>
               <div className="mt-4 pt-3.5 border-t border-line flex flex-wrap gap-2">

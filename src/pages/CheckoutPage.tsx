@@ -10,11 +10,12 @@ import {
   Truck,
   User,
   X,
-} from 'lucide-react';
+} from '../components/icons/FarmIcons';
 import { formatINR, INDIAN_STATES } from '../data/products';
 import { FREE_DELIVERY_THRESHOLD_INR, useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useCatalog } from '../context/CatalogContext';
+import { evaluateIndianPin } from '../lib/delivery';
 import { useLocationPin } from '../context/LocationContext';
 import { OrderType, useOrders } from '../context/OrdersContext';
 import {
@@ -69,7 +70,8 @@ function BuyerCheckout() {
   const [addressLine, setAddressLine] = useState('');
   const [city, setCity] = useState('');
   const [stateName, setStateName] = useState('Odisha');
-  const [pinCode, setPinCode] = useState(() => savedPin || '');
+  const [pinDraft, setPinDraft] = useState<string | null>(null);
+  const pinCode = pinDraft ?? savedPin;
   const [gstin, setGstin] = useState('');
   const [schedule, setSchedule] = useState('One-time order');
   const [error, setError] = useState('');
@@ -143,7 +145,8 @@ function BuyerCheckout() {
   // Real-time forgiving inline validation checks (Postel's Law)
   const phoneDigits = phone.replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
   const isPhoneValid = /^[6-9]\d{9}$/.test(phoneDigits);
-  const isPinValid = /^[1-8]\d{5}$/.test(pinCode.trim());
+  const pin = evaluateIndianPin(pinCode);
+  const isPinValid = pin.ok;
   const emailCheck = email.trim() ? validateEmail(email) : null;
   const isEmailValid = Boolean(emailCheck?.valid && !emailCheck.suggestion);
   const isGstinValid = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(
@@ -397,7 +400,7 @@ function BuyerCheckout() {
       }
     }
 
-    if (!/^\d{6}$/.test(pinCode.trim())) {
+    if (!isPinValid) {
       setError('Please enter a valid 6-digit Indian PIN code.');
       return;
     }
@@ -706,19 +709,23 @@ function BuyerCheckout() {
                     maxLength={6}
                     required
                     value={pinCode}
-                    onChange={(e) => setPinCode(e.target.value.replace(/\D/g, ''))}
+                    onChange={(e) => setPinDraft(e.target.value.replace(/\D/g, ''))}
                     placeholder="6 digits"
                     className="w-full bg-paper border border-line rounded-lg pl-3.5 pr-9 py-2.5 text-sm tabular-nums focus:outline-none focus:border-forest"
                   />
                   {isPinValid && (
                     <Check
                       className="w-4 h-4 text-forest absolute right-3 top-1/2 -translate-y-1/2 ug-badge-pop"
-                      aria-label="Valid 6-digit Indian PIN code"
+                      aria-hidden="true"
                     />
                   )}
                 </div>
               </div>
             </div>
+
+            {isPinValid && (
+              <p role="status" className="text-xs text-muted">{pin.message}</p>
+            )}
 
             {isBulk && (
               <div>
@@ -917,7 +924,7 @@ function BuyerCheckout() {
             </p>
             <p className="flex items-center gap-2">
               <ShieldCheck className="w-3.5 h-3.5 text-forest shrink-0" aria-hidden="true" />
-              <span>100% freshness replacement guarantee across India.</span>
+              <Link className="underline" to="/policies#replacement">Report freshness issues within 6 hours of delivery</Link>
             </p>
           </div>
         </WmSurface>

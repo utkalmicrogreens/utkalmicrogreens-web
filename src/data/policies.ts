@@ -3,6 +3,8 @@
  * staffed support hours, replacement window, and preparation guidance.
  * Referenced across Home FAQ, Product Pages, Cart, Checkout, Contact, About & Policies.
  */
+const claimHours = 6;
+
 export const BRAND_PROMISES = {
   brandName: 'Utkal Microgreens',
   shortName: 'Utkal Microgreens',
@@ -10,9 +12,9 @@ export const BRAND_PROMISES = {
   facilityAddress: 'Patia Indoor Grow Facility, Bhubaneswar, Odisha 751024',
   supportHours: 'Mon–Sat · 7:00 AM – 7:00 PM IST',
   responseSla: 'Replies within 2 hours during staffed hours (Mon–Sat, 7:00 AM – 7:00 PM IST)',
-  replacementWindowHours: 6,
+  replacementWindowHours: claimHours,
   replacementSummary:
-    'Send a photo on WhatsApp or email within 6 hours of delivery for an instant credit or priority replacement on the next 5:00 AM harvest cut.',
+    `Send your order ID and a clear photo by WhatsApp or email within ${claimHours} hours of delivery. Choose a priority replacement at the next 5:00 AM harvest, full credit or a refund for the affected packs.`,
   preparationGuidance:
     'Harvested dry above the coco-peat line so leaves stay crisp in transit. Following FSSAI fresh-produce guidance, give shoots a gentle cool-water rinse right before eating or plating.',
   supportPhoneDisplay: '+91 98610 00000',

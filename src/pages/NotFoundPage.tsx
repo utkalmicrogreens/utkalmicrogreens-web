@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, Sprout } from 'lucide-react';
+import { ArrowRight, Sprout } from '../components/icons/FarmIcons';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { WmContainer } from '../components/ui/WatermelonContainer';
 

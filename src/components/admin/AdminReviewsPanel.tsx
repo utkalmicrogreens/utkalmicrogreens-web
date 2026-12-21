@@ -9,7 +9,7 @@ import {
   Star,
   Trash2,
   X,
-} from 'lucide-react';
+} from '../icons/FarmIcons';
 import { AccountKind } from '../../context/AuthContext';
 import { useCatalog } from '../../context/CatalogContext';
 import {
@@ -140,7 +140,7 @@ export function AdminReviewsPanel({ onNotify }: AdminReviewsPanelProps) {
           </h2>
           <p className="text-xs text-muted mt-0.5">
             Approve product reviews from signed-in users, inspect low-res pack
-            photos, or publish verified Home Page reviews (Admin-only).
+            photos, or publish featured homepage reviews (Admin-only).
           </p>
         </div>
 
@@ -212,7 +212,7 @@ export function AdminReviewsPanel({ onNotify }: AdminReviewsPanelProps) {
             Admin-Only · Direct Home Page Review
           </p>
           <h3 className="text-lg font-bold text-ink">
-            Publish a verified customer review to the Home Page
+            Publish a customer review to the Home Page
           </h3>
 
           <form onSubmit={handleCreateHomeReview} className="mt-4 space-y-4">
@@ -253,8 +253,8 @@ export function AdminReviewsPanel({ onNotify }: AdminReviewsPanelProps) {
                   onChange={(e) => setAccountKind(e.target.value as AccountKind)}
                   className="w-full min-h-[42px] pl-3 pr-9 rounded-lg border border-line bg-paper text-sm text-ink appearance-none focus:outline-none focus:border-forest"
                 >
-                  <option value="business">Verified B2B Buyer</option>
-                  <option value="personal">Verified Home Buyer</option>
+                  <option value="business">Business</option>
+                  <option value="personal">Home</option>
                 </select>
               </div>
             </div>
@@ -323,7 +323,7 @@ export function AdminReviewsPanel({ onNotify }: AdminReviewsPanelProps) {
                 minLength={10}
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
-                placeholder="Paste verified customer feedback from WhatsApp, phone, or delivery..."
+                placeholder="Paste customer feedback from WhatsApp, phone, or delivery..."
                 className="w-full px-3 py-2.5 rounded-lg border border-line bg-paper text-sm text-ink focus:outline-none focus:border-forest"
               />
             </div>

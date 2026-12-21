@@ -9,7 +9,6 @@ import {
   Film,
   Heart,
   Loader2,
-  MapPin,
   Minus,
   Plus,
   RefreshCw,
@@ -21,7 +20,7 @@ import {
   Truck,
   X,
   Zap,
-} from 'lucide-react';
+} from '../components/icons/FarmIcons';
 import { FreshnessAssuredIcon } from '../components/icons/UtkalIcons';
 import {
   formatINR,
@@ -37,9 +36,11 @@ import {
   useReviews,
 } from '../context/ReviewsContext';
 import { useShopPreferences } from '../context/ShopPreferencesContext';
-import { useLocationPin } from '../context/LocationContext';
+import { DeliveryCheck } from '../components/DeliveryCheck';
+import { BRAND_PROMISES } from '../data/policies';
 import { useToast } from '../context/ToastContext';
-import { ProductArtwork } from '../components/ProductArtwork';
+import { PhotoView } from '../components/PhotoView';
+import { packExample } from '../data/packExample';
 import { ProductCard } from '../components/ProductCard';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { WmContainer, WmSurface } from '../components/ui/WatermelonContainer';
@@ -116,7 +117,6 @@ export function ProductPage() {
   const { showToast } = useToast();
   const { isWishlisted, toggleWishlist, recentlyViewed, recordRecentlyViewed } =
     useShopPreferences();
-  const { pinCode: savedPin, deliveryInfo, updatePinCode } = useLocationPin();
   const navigate = useNavigate();
 
   const [pack, setPack] = useState<PackSize>('500g');
@@ -124,10 +124,6 @@ export function ProductPage() {
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
-  const [pinInput, setPinInput] = useState(savedPin);
-  const [pinResult, setPinResult] = useState<{ ok: boolean; message: string } | null>(
-    deliveryInfo
-  );
   const [showStickyMobileBar, setShowStickyMobileBar] = useState(false);
   const [activeMedia, setActiveMedia] = useState<'video' | number>(0);
   const [scrollProgress, setScrollProgress] = useState(0);
@@ -289,11 +285,6 @@ export function ProductPage() {
     window.setTimeout(() => setCopiedLink(false), 1800);
   };
 
-  const handlePinCheck = (e: React.FormEvent) => {
-    e.preventDefault();
-    setPinResult(updatePinCode(pinInput));
-  };
-
   const fbtCheckedList = fbtProducts.filter((p) => fbtSelected[p.id]);
   const fbtTotal = fbtCheckedList.reduce((sum, p) => sum + p.prices['500g'], 0);
 
@@ -394,7 +385,7 @@ export function ProductPage() {
               type="button"
               onClick={() => toggleWishlist(product.id)}
               aria-pressed={saved}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 min-h-10 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
                 saved
                   ? 'bg-surface border-terracotta/40 text-terracotta'
                   : 'bg-surface border-line text-ink hover:border-forest'
@@ -429,10 +420,7 @@ export function ProductPage() {
           {/* Left Column: Multi-Media Gallery + Farm Specs */}
           <div className="lg:col-span-5">
             {(() => {
-              const allImages = [
-                product.image,
-                ...(product.gallery || []).filter((img) => img && img !== product.image),
-              ];
+              const allImages = [...new Set([product.image, ...(product.gallery || []), packExample.src].filter(Boolean))];
               const ytMatch = product.videoUrl?.match(
                 /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/
               );
@@ -443,6 +431,10 @@ export function ProductPage() {
                 typeof activeMedia === 'number'
                   ? allImages[activeMedia] || product.image
                   : product.image;
+
+              const photoCaption = selectedImg === packExample.src
+                ? packExample.caption
+                : 'Illustrative photo. See pack options for weight.';
 
               return (
                 <>
@@ -465,22 +457,24 @@ export function ProductPage() {
                           />
                         )}
                       </div>
-                    ) : selectedImg === product.image ? (
-                      <ProductArtwork product={product} className="aspect-[4/3]" />
                     ) : (
-                      <div className="aspect-[4/3] bg-stone">
-                        <img
-                          src={selectedImg}
-                          alt={product.name}
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
+                      <PhotoView eager src={selectedImg}
+                        alt={selectedImg === packExample.src ? packExample.alt : product.name + ' microgreens'}
+                        caption={photoCaption}
+                        className="w-full aspect-[4/3] bg-stone" />
                     )}
-                    <span className="absolute top-3.5 left-3.5 px-3 py-1 rounded-md bg-paper/95 border border-line text-xs font-semibold text-forest pointer-events-none">
-                      {product.flavour}
-                    </span>
+                    {activeMedia !== 'video' && (
+                      <span className="absolute top-3.5 left-3.5 px-3 py-1 rounded-md bg-paper/95 border border-line text-xs font-semibold text-forest pointer-events-none">
+                        {selectedImg === packExample.src ? 'Packaging example' : product.flavour}
+                      </span>
+                    )}
                   </div>
 
+                  {activeMedia !== 'video' && (
+                    <p aria-live="polite" className="mt-3 text-sm text-muted">
+                      {photoCaption}
+                    </p>
+                  )}
                   {(allImages.length > 1 || product.videoUrl) && (
                     <div className="mt-3 flex items-center gap-2 overflow-x-auto pb-1">
                       {allImages.map((src, idx) => (
@@ -488,7 +482,8 @@ export function ProductPage() {
                           key={`${src.slice(0, 24)}-${idx}`}
                           type="button"
                           onClick={() => setActiveMedia(idx)}
-                          aria-label={`View photo ${idx + 1}`}
+                          aria-pressed={activeMedia === idx}
+                          aria-label={src === packExample.src ? 'View packaging example' : `View photo ${idx + 1}`}
                           className={`w-16 h-14 rounded-lg overflow-hidden border shrink-0 cursor-pointer transition-all ${
                             activeMedia === idx
                               ? 'border-forest ring-2 ring-forest/25'
@@ -497,7 +492,7 @@ export function ProductPage() {
                         >
                           <img
                             src={src}
-                            alt={`${product.name} thumbnail ${idx + 1}`}
+                            alt=""
                             className="w-full h-full object-cover"
                           />
                         </button>
@@ -557,15 +552,15 @@ export function ProductPage() {
                   <Truck className="w-3.5 h-3.5 text-forest" aria-hidden="true" />
                   <span>Dispatch</span>
                 </p>
-                <p className="mt-1 font-semibold text-ink">Pan-India · 0% GST</p>
+                <p className="mt-1 font-semibold text-ink">Check your PIN below</p>
               </div>
             </div>
 
             <div className="mt-4 p-4 rounded-xl bg-forest-soft/70 border border-forest/15 flex items-center gap-3 text-xs text-forest">
               <FreshnessAssuredIcon className="w-9 h-9 shrink-0" />
               <p className="leading-relaxed">
-                <span className="font-semibold">Utkal Freshness Assured:</span> Cut dry at 5:00 AM
-                and cold-packed. Free replacement if any punnet arrives wilted.
+                {BRAND_PROMISES.replacementSummary}{' '}
+                <Link className="underline font-semibold" to="/policies#replacement">Freshness policy</Link>
               </p>
             </div>
           </div>
@@ -803,45 +798,8 @@ export function ProductPage() {
                   </button>
                 </div>
 
-                {/* Inline PIN-Code Delivery Estimator */}
                 <div className="mt-5 pt-4 border-t border-line">
-                  <form onSubmit={handlePinCheck} className="flex gap-2">
-                    <div className="relative flex-1">
-                      <MapPin
-                        className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                        aria-hidden="true"
-                      />
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={6}
-                        value={pinInput}
-                        onChange={(e) => {
-                          setPinInput(e.target.value.replace(/\D/g, ''));
-                          if (pinResult) setPinResult(null);
-                        }}
-                        placeholder="Check delivery PIN (e.g. 751024)"
-                        aria-label="Delivery PIN code"
-                        className="w-full bg-paper border border-line rounded-lg pl-9 pr-3 py-2 text-xs sm:text-sm text-ink placeholder:text-muted/70 focus:outline-none focus:border-forest tabular-nums"
-                      />
-                    </div>
-                    <button
-                      type="submit"
-                      className="px-4 py-2 rounded-lg border border-line bg-paper hover:border-forest text-xs font-semibold text-ink transition-colors cursor-pointer"
-                    >
-                      Check ETA
-                    </button>
-                  </form>
-                  {pinResult && (
-                    <p
-                      className={`mt-2 text-xs font-medium flex items-start gap-1.5 ${
-                        pinResult.ok ? 'text-forest' : 'text-terracotta'
-                      }`}
-                    >
-                      <Truck className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
-                      <span>{pinResult.message}</span>
-                    </p>
-                  )}
+                  <DeliveryCheck />
                 </div>
               </div>
             </WmSurface>
@@ -979,12 +937,12 @@ export function ProductPage() {
           </section>
         )}
 
-        {/* Verified Customer Reviews (Live Supabase + Low-Res Photo Upload) */}
+        {/* Customer reviews (Live Supabase + Low-Res Photo Upload) */}
         <section id="reviews" className="mt-14 pt-10 border-t border-line scroll-mt-24">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-forest mb-1">
-                Verified Customer Reviews
+                Customer reviews
               </p>
               <h2 className="text-2xl sm:text-3xl font-semibold text-ink">
                 Reviews for {product.name}
@@ -1064,11 +1022,10 @@ export function ProductPage() {
 
                       {r.photoUrl && (
                         <div className="mt-3">
-                          <img
+                          <PhotoView compact
                             src={r.photoUrl}
                             alt={`Customer photo of ${product.name}`}
                             className="w-28 h-28 rounded-lg object-cover border border-line bg-stone"
-                            loading="lazy"
                           />
                         </div>
                       )}
@@ -1080,11 +1037,8 @@ export function ProductPage() {
                             <span className="text-muted"> · {r.authorCity}</span>
                           )}
                         </div>
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-forest bg-forest-soft px-2 py-0.5 rounded">
-                          <Check className="w-3 h-3" aria-hidden="true" />
-                          <span>
-                            {r.accountKind === 'business' ? 'B2B Buyer' : 'Home Buyer'}
-                          </span>
+                        <span className="text-xs text-muted">
+                          {r.accountKind === 'business' ? 'Business' : 'Personal'} account
                         </span>
                       </div>
                     </WmSurface>
@@ -1231,7 +1185,7 @@ export function ProductPage() {
                             setReviewPhotoKb(0);
                           }}
                           aria-label="Remove photo"
-                          className="p-1.5 rounded-lg text-muted hover:text-terracotta cursor-pointer"
+                          className="size-10 grid place-items-center rounded-lg text-muted hover:text-terracotta cursor-pointer"
                         >
                           <X className="w-4 h-4" />
                         </button>

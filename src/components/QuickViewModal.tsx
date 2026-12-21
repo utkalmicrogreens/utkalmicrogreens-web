@@ -9,7 +9,7 @@ import {
   ShoppingBag,
   ThermometerSnowflake,
   X,
-} from 'lucide-react';
+} from './icons/FarmIcons';
 import {
   formatINR,
   MicrogreenProduct,
@@ -95,7 +95,7 @@ export function QuickViewModal({
           type="button"
           onClick={onClose}
           aria-label="Close quick view"
-          className="absolute top-3.5 right-3.5 z-20 w-9 h-9 rounded-full bg-surface border border-line text-ink hover:border-forest inline-flex items-center justify-center transition-colors cursor-pointer"
+          className="absolute top-3.5 right-3.5 z-20 w-10 h-10 rounded-full bg-surface border border-line text-ink hover:border-forest inline-flex items-center justify-center transition-colors cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
@@ -128,7 +128,7 @@ export function QuickViewModal({
                   onClick={() => toggleWishlist(product.id)}
                   aria-label={saved ? 'Remove from saved' : 'Save variety'}
                   aria-pressed={saved}
-                  className={`w-9 h-9 rounded-full border inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                  className={`w-10 h-10 rounded-full border inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
                     saved
                       ? 'bg-surface border-terracotta/30 text-terracotta'
                       : 'bg-surface border-line text-ink hover:text-terracotta'

@@ -1,20 +1,7 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import {
-  ArrowRight,
-  Check,
-  ChevronDown,
-  Package,
-  ShoppingBag,
-  Star,
-} from 'lucide-react';
-import {
-  ColdChainBoxIcon,
-  FreshnessAssuredIcon,
-  HarvestCutIcon,
-  UtkalHeritageStamp,
-  ZeroPesticideLeafIcon,
-} from '../components/icons/UtkalIcons';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { ArrowRight, ChevronDown, ShoppingBag, Star } from '../components/icons/FarmIcons';
+import { ProductCard } from '../components/ProductCard';
 import { useCatalog } from '../context/CatalogContext';
 import { useCart } from '../context/CartContext';
 import { useReviews } from '../context/ReviewsContext';
@@ -23,8 +10,10 @@ import {
   FlavourProfile,
   formatINR,
 } from '../data/products';
+import { FREE_DELIVERY_THRESHOLD_INR, STANDARD_DELIVERY_FEE_INR } from '../lib/pricing';
 import { BRAND_PROMISES } from '../data/policies';
-import { ProductCard } from '../components/ProductCard';
+import { FarmGallery } from '../components/FarmGallery';
+import { PhotoView } from '../components/PhotoView';
 import { HeroSection } from '../components/HeroSection';
 import { usePageMeta } from '../hooks/usePageMeta';
 import {
@@ -52,8 +41,7 @@ const STARTER_BOXES = [
   {
     id: 'smoothie-gym-box',
     title: 'Daily Smoothie & Gym Box',
-    subtitle: 'High-yield nutrition for shakes, recovery shots, and macro bowls.',
-    badge: 'Most Popular',
+    subtitle: 'Sunflower and broccoli for smoothies, wheatgrass for juicing.',
     items: [
       { productId: 'broccoli', qty: 1 },
       { productId: 'sunflower', qty: 1 },
@@ -64,7 +52,6 @@ const STARTER_BOXES = [
     id: 'cafe-garnish-box',
     title: 'Café & Salad Garnish Box',
     subtitle: 'Crisp colour and fresh bite for avocado toast, wraps, and salads.',
-    badge: "Chef's Pick",
     items: [
       { productId: 'radish', qty: 1 },
       { productId: 'pea-shoots', qty: 1 },
@@ -75,7 +62,6 @@ const STARTER_BOXES = [
     id: 'indian-kitchen-box',
     title: 'Indian Kitchen Aroma Box',
     subtitle: 'Sharp mustard and tender methi shoots for dals, grills, and chaat.',
-    badge: 'Kitchen Essential',
     items: [
       { productId: 'mustard', qty: 1 },
       { productId: 'methi', qty: 1 },
@@ -94,21 +80,21 @@ const FLAVOUR_PAIRINGS: Array<{
   {
     title: 'Mild & Nutty',
     varieties: 'Sunflower, Broccoli, Red Amaranth',
-    pairings: 'Blends smoothly into whey shakes, grain bowls, sandwiches, and hummus platters.',
+    pairings: 'Tuck sunflower shoots into a paneer sandwich for crunch. Try red amaranth over a bowl of curd rice.',
     image: '/images/sunflower.webp',
     to: '/shop?flavour=Mild+%26+Nutty',
   },
   {
     title: 'Peppery & Sharp',
     varieties: 'Crimson Radish, Indian Mustard, Methi',
-    pairings: 'Cuts through rich dals, tandoor platters, avocado toast, and street-style chaat.',
+    pairings: 'Scatter mustard greens over dal just before serving, or finish a plate of dahi bara with radish shoots.',
     image: '/images/radish.webp',
     to: '/shop?flavour=Peppery+%26+Sharp',
   },
   {
     title: 'Sweet & Fresh',
     varieties: 'Pea Shoots, Wheatgrass',
-    pairings: 'Ideal for 30 ml morning wellness shots, cold salads, ramen, and wok stir-fries.',
+    pairings: 'Fold pea shoots into fried rice after you turn off the heat. For a fresh green juice, choose wheatgrass.',
     image: '/images/pea-shoots.webp',
     to: '/shop?flavour=Sweet+%26+Fresh',
   },
@@ -129,50 +115,11 @@ const FAQS = [
   },
   {
     q: 'Is there a minimum order value, or can home buyers order 100 g packs?',
-    a: 'There is no minimum order. You can order single 100 g trial punnets for home kitchens or 500 g / 1 kg packs for gyms and restaurants. Orders above ₹999 qualify for free chilled delivery.',
+    a: `There is no minimum order. You can order single 100 g trial punnets for home kitchens or 500 g / 1 kg packs for gyms and restaurants. Chilled delivery costs ${formatINR(STANDARD_DELIVERY_FEE_INR)} and is free from ${formatINR(FREE_DELIVERY_THRESHOLD_INR)} after discounts.`,
   },
   {
     q: 'What if a pack arrives wilted or damaged in transit?',
     a: BRAND_PROMISES.replacementSummary,
-  },
-];
-
-const CATEGORY_TILES = [
-  {
-    label: 'Mild & Nutty',
-    detail: 'Sunflower · Broccoli · Amaranth',
-    image: '/images/sunflower.webp',
-    to: '/shop?flavour=Mild+%26+Nutty',
-  },
-  {
-    label: 'Peppery & Sharp',
-    detail: 'Radish · Mustard · Methi',
-    image: '/images/radish.webp',
-    to: '/shop?flavour=Peppery+%26+Sharp',
-  },
-  {
-    label: 'Sweet & Fresh',
-    detail: 'Pea Shoots · Wheatgrass',
-    image: '/images/pea-shoots.webp',
-    to: '/shop?flavour=Sweet+%26+Fresh',
-  },
-  {
-    label: '100 g Trial Punnets',
-    detail: 'Try a single variety',
-    image: '/images/broccoli.webp',
-    to: '/shop?pack=100g',
-  },
-  {
-    label: '500 g Kitchen Packs',
-    detail: 'For daily home & café use',
-    image: '/images/methi.webp',
-    to: '/shop?pack=500g',
-  },
-  {
-    label: '1 kg Bulk Trays',
-    detail: 'For gyms & commercial kitchens',
-    image: '/images/wheatgrass.webp',
-    to: '/shop?pack=1kg',
   },
 ];
 
@@ -189,6 +136,15 @@ export function HomePage() {
   const { featuredHomeReviews } = useReviews();
 
   const [activeFilterIndex, setActiveFilterIndex] = useState(0);
+  const [expanded, setExpanded] = useState(false);
+  const [flavourIndex, setFlavourIndex] = useState(0);
+  const pairing = FLAVOUR_PAIRINGS[flavourIndex];
+  const location = useLocation();
+  useEffect(() => {
+    if (location.hash) {
+      document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' });
+    }
+  }, [location.hash, location.key]);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   const activeProducts = useMemo(
@@ -217,123 +173,16 @@ export function HomePage() {
       {/* 1. Full-bleed green hero with a seamless image fade */}
       <HeroSection headline={settings.heroHeadline} subtext={settings.heroSubtext} />
 
-      {/* 1b. Shop by category — immediately below the hero */}
-      <section className="bg-paper border-b border-line py-8 sm:py-10">
+      <section className="border-b border-line bg-paper py-10 sm:py-14">
         <WmContainer>
-          <div className="flex items-end justify-between gap-4 mb-5">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-muted">
-                Browse
-              </p>
-              <h2 className="mt-1 text-2xl sm:text-3xl font-semibold text-ink">
-                Shop by category
-              </h2>
-            </div>
-            <Link
-              to="/shop"
-              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-forest hover:underline underline-offset-4 shrink-0"
-            >
-              <span>View full catalog</span>
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
-            {CATEGORY_TILES.map((tile) => (
-              <Link
-                key={tile.label}
-                to={tile.to}
-                className="group relative flex flex-col overflow-hidden rounded-2xl border border-line bg-surface p-2.5 hover:border-forest/45 hover:shadow-[0_10px_28px_rgba(26,31,28,0.08)] transition-all"
-              >
-                <div className="aspect-[4/3] overflow-hidden rounded-xl bg-stone">
-                  <img
-                    src={tile.image}
-                    alt={tile.label}
-                    className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.06]"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                </div>
-                <div className="mt-2.5 flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-ink group-hover:text-forest transition-colors truncate">
-                      {tile.label}
-                    </p>
-                    <p className="mt-0.5 text-[10px] text-muted leading-snug">
-                      {tile.detail}
-                    </p>
-                  </div>
-                  <ArrowRight
-                    className="w-3.5 h-3.5 text-forest shrink-0 mt-0.5 opacity-70 transition-all group-hover:opacity-100 group-hover:translate-x-0.5"
-                    aria-hidden="true"
-                  />
-                </div>
-              </Link>
-            ))}
-          </div>
-        </WmContainer>
-      </section>
-
-      {/* 2. 4-Point Trust & Cold-Chain Strip (Custom Duotone SVGs) */}
-      <section className="bg-stone border-b border-line py-7">
-        <WmContainer className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          <div className="flex items-start gap-3.5">
-            <HarvestCutIcon className="w-10 h-10 shrink-0" />
-            <div>
-              <p className="text-sm font-semibold text-ink">Cut to Order</p>
-              <p className="text-xs text-muted mt-0.5">
-                Harvested 5–12 days from seed, never warehouse-stored.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3.5">
-            <ColdChainBoxIcon className="w-10 h-10 shrink-0" />
-            <div>
-              <p className="text-sm font-semibold text-ink">2°C–4°C Cold Packed</p>
-              <p className="text-xs text-muted mt-0.5">
-                Breathable dry punnets engineered for 6–10 day shelf life.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3.5">
-            <ZeroPesticideLeafIcon className="w-10 h-10 shrink-0" />
-            <div>
-              <p className="text-sm font-semibold text-ink">Zero Pesticides</p>
-              <p className="text-xs text-muted mt-0.5">
-                Food-grade coco-peat trays irrigated with RO water.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3.5">
-            <FreshnessAssuredIcon className="w-10 h-10 shrink-0" />
-            <div>
-              <p className="text-sm font-semibold text-ink">Freshness Guarantee</p>
-              <p className="text-xs text-muted mt-0.5">
-                Instant replacement or refund if any tray arrives wilted.
-              </p>
-            </div>
-          </div>
-        </WmContainer>
-      </section>
-
-      {/* 3. Interactive Best-Sellers Shop Grid */}
-      <WmSection className="border-b border-line bg-paper">
-        <WmContainer>
-          <div id="harvest-grid" className="scroll-mt-28">
+          <div id="harvest-grid" className="scroll-mt-44">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-7">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-forest mb-1.5">
-                  Fresh Harvest Catalog
-                </p>
                 <h2 className="text-3xl sm:text-4xl font-semibold text-ink">
-                  Shop Micro-Greens
+                  Shop microgreens
                 </h2>
-                <p className="mt-2 text-sm sm:text-base text-muted max-w-xl">
-                  Pick a pack size (100 g trial, 500 g kitchen pack, or 1 kg bulk tray) and
-                  add directly to your bag.
+                <p className="mt-2 text-sm text-muted">
+                  Choose a 100 g punnet, a 500 g pack or a 1 kg tray.
                 </p>
               </div>
 
@@ -341,7 +190,7 @@ export function HomePage() {
                 to="/shop"
                 className="inline-flex items-center gap-1.5 text-sm font-semibold text-forest hover:underline underline-offset-4 shrink-0"
               >
-                <span>Open full catalog with search</span>
+                <span>View full catalogue</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </Link>
             </div>
@@ -349,7 +198,7 @@ export function HomePage() {
             {/* Filter Pills — touch-scrollable on mobile */}
             <div
               className="flex items-center gap-2 overflow-x-auto pb-3 mb-7 snap-x snap-mandatory"
-              role="tablist"
+              role="group"
               aria-label="Filter micro-greens"
             >
               {GRID_FILTERS.map((f, idx) => {
@@ -358,10 +207,9 @@ export function HomePage() {
                   <button
                     key={f.label}
                     type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setActiveFilterIndex(idx)}
-                    className={`snap-start shrink-0 min-h-[40px] px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold border transition-colors cursor-pointer ${
+                    aria-pressed={active}
+                    onClick={() => { setActiveFilterIndex(idx); setExpanded(false); }}
+                    className={`snap-start shrink-0 min-h-[44px] px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold border transition-colors cursor-pointer ${
                       active
                         ? 'bg-forest text-white border-forest'
                         : 'bg-surface text-ink border-line hover:border-forest'
@@ -373,30 +221,41 @@ export function HomePage() {
               })}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              {filteredProducts.map((product) => (
+            <div id="varieties" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              {filteredProducts.slice(0, expanded ? undefined : 4).map((product) => (
                 <ProductCard key={product.id} product={product} />
               ))}
             </div>
+            {filteredProducts.length === 0 && (
+              <p role="status" className="text-muted">No varieties available in this selection.</p>
+            )}
+            {filteredProducts.length > 4 && (
+              <div className="mt-7 text-center">
+                <button type="button" aria-expanded={expanded} aria-controls="varieties"
+                  className="min-h-11 px-5 rounded-lg border border-forest text-forest font-semibold text-sm hover:bg-forest-soft cursor-pointer"
+                  onClick={() => {
+                    if (expanded) document.getElementById('harvest-grid')?.scrollIntoView();
+                    setExpanded(!expanded);
+                  }}>
+                  {expanded ? 'Show fewer varieties' : `Show all ${filteredProducts.length} varieties`}
+                </button>
+              </div>
+            )}
           </div>
         </WmContainer>
-      </WmSection>
+      </section>
 
-      {/* 4. Curated Starter Boxes */}
+      {/* Starter boxes */}
       <WmSection className="border-b border-line bg-stone/60">
         <WmContainer>
-          <div id="starter-boxes" className="scroll-mt-28">
+          <div id="starter-boxes" className="scroll-mt-44">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-forest mb-1.5">
-                  Ready-to-Order Bundles
-                </p>
                 <h2 className="text-3xl sm:text-4xl font-semibold text-ink">
-                  Curated Starter Boxes
+                  Starter boxes
                 </h2>
-                <p className="mt-2 text-sm sm:text-base text-muted max-w-xl">
-                  Not sure where to start? Pick a 1.5 kg multi-variety box (3 × 500 g packs)
-                  built for your kitchen or fitness counter.
+                <p className="mt-2 text-sm sm:text-base text-muted">
+                  Three varieties per box, each in a separate 500 g pack.
                 </p>
               </div>
 
@@ -404,7 +263,7 @@ export function HomePage() {
                 to="/gyms-and-kitchens"
                 className="inline-flex items-center gap-1.5 text-sm font-semibold text-forest hover:underline underline-offset-4 shrink-0"
               >
-                <span>Need larger weekly B2B volumes?</span>
+                <span>Plan a weekly bulk order</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </Link>
             </div>
@@ -421,6 +280,8 @@ export function HomePage() {
                       Boolean(x.product)
                   );
 
+                const available = resolved.length === box.items.length &&
+                  resolved.every(({ product }) => product.inStock !== false);
                 const boxTotal = resolved.reduce(
                   (sum, x) => sum + x.product.prices['500g'] * x.qty,
                   0
@@ -437,16 +298,6 @@ export function HomePage() {
                     className="p-6 flex flex-col justify-between"
                   >
                     <div>
-                      <div className="flex items-center justify-between gap-2 mb-3">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-haldi bg-haldi-soft px-2.5 py-1 rounded-md">
-                          <Package className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>{box.badge}</span>
-                        </span>
-                        <span className="text-xs font-semibold text-forest tabular-nums">
-                          1.5 kg total
-                        </span>
-                      </div>
-
                       <h3 className="text-xl font-semibold text-ink">{box.title}</h3>
                       <p className="mt-1.5 text-sm text-muted leading-relaxed">
                         {box.subtitle}
@@ -482,9 +333,9 @@ export function HomePage() {
                       <div className="flex items-baseline justify-between gap-2 mb-4">
                         <div>
                           <span className="text-2xl font-semibold text-ink tabular-nums">
-                            {formatINR(boxTotal)}
+                            {available ? formatINR(boxTotal) : 'Unavailable'}
                           </span>
-                          {savedINR > 0 && (
+                          {available && savedINR > 0 && (
                             <span className="ml-2 text-xs font-semibold text-forest tabular-nums">
                               Save {formatINR(savedINR)} vs 100 g packs
                             </span>
@@ -494,11 +345,12 @@ export function HomePage() {
 
                       <button
                         type="button"
+                        disabled={!available}
                         onClick={() => handleAddStarterBox(box.items)}
-                        className="w-full inline-flex items-center justify-center gap-2 bg-terracotta hover:bg-terracotta-hover text-white font-semibold text-sm px-5 min-h-[44px] rounded-lg transition-colors cursor-pointer active:scale-[0.98]"
+                        className="disabled:opacity-60 disabled:cursor-not-allowed w-full inline-flex items-center justify-center gap-2 bg-terracotta hover:bg-terracotta-hover text-white font-semibold text-sm px-5 min-h-[44px] rounded-lg transition-colors cursor-pointer active:scale-[0.98]"
                       >
                         <ShoppingBag className="w-4 h-4" aria-hidden="true" />
-                        <span>Add Box to Bag</span>
+                        <span>{available ? 'Add 1.5 kg box to bag' : 'Out of stock'}</span>
                       </button>
                     </div>
                   </WmSurface>
@@ -509,249 +361,138 @@ export function HomePage() {
         </WmContainer>
       </WmSection>
 
-      {/* 5. Shop by Flavour & Culinary Pairing */}
       <WmSection className="border-b border-line bg-paper">
         <WmContainer>
-          <div id="flavour-guide" className="scroll-mt-28 mb-10">
-            <p className="text-xs font-semibold uppercase tracking-wider text-forest mb-1.5">
-              Taste Guide
-            </p>
-            <h2 className="text-3xl sm:text-4xl font-semibold text-ink">
-              Shop by Flavour Profile
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {FLAVOUR_PAIRINGS.map((item) => (
-              <Link
-                key={item.title}
-                to={item.to}
-                className="group bg-surface border border-line rounded-xl overflow-hidden flex flex-col hover:border-forest/50 transition-all shadow-[0_1px_3px_rgba(26,31,28,0.04)] hover:shadow-[0_8px_24px_rgba(26,31,28,0.07)]"
-              >
-                <div className="aspect-[16/10] overflow-hidden bg-stone">
-                  <img
-                    src={item.image}
-                    alt={item.title}
-                    className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.04]"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                </div>
-                <div className="p-5 flex flex-col flex-1">
-                  <h3 className="text-lg font-semibold text-ink group-hover:text-forest transition-colors">
+          <div id="flavour-guide" className="scroll-mt-44 grid gap-7 md:grid-cols-2 md:gap-12 lg:gap-16 items-center">
+            <img src={pairing.image} alt={pairing.varieties.split(',')[0] + ' microgreens'}
+              className="w-full aspect-[16/10] rounded-xl object-cover" loading="lazy" />
+            <div>
+              <h2 className="text-3xl sm:text-4xl font-semibold text-ink">Choose by flavour</h2>
+              <div role="group" aria-label="Choose a flavour" className="grid grid-cols-3 gap-2 min-[390px]:flex min-[390px]:gap-x-3 lg:gap-x-7 mt-5 border-b border-line">
+                {FLAVOUR_PAIRINGS.map((item, index) => (
+                  <button type="button" key={item.title} aria-pressed={index === flavourIndex}
+                    onClick={() => setFlavourIndex(index)}
+                    className="min-h-11 py-2 border-b-2 border-transparent text-sm font-semibold text-muted cursor-pointer hover:text-forest aria-pressed:border-forest aria-pressed:text-forest">
                     {item.title}
-                  </h3>
-                  <p className="text-xs font-semibold text-forest mt-1">
-                    {item.varieties}
-                  </p>
-                  <p className="mt-2.5 text-sm text-muted leading-relaxed flex-1">
-                    {item.pairings}
-                  </p>
-                  <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-terracotta">
-                    <span>Browse {item.title.toLowerCase()}</span>
-                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                  </span>
-                </div>
-              </Link>
-            ))}
+                  </button>
+                ))}
+              </div>
+              <div aria-live="polite" aria-atomic="true" className="mt-6">
+                <h3 className="text-lg font-semibold text-ink">{pairing.varieties}</h3>
+                <p className="mt-2 leading-relaxed text-muted max-w-md">{pairing.pairings}</p>
+                <Link to={pairing.to} className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-terracotta hover:underline">
+                  Shop {pairing.title.toLowerCase()} greens <ArrowRight className="size-4" />
+                </Link>
+              </div>
+            </div>
           </div>
         </WmContainer>
       </WmSection>
 
-      {/* 6. Transparent Farm-to-Door Proof & Commercial Supply */}
-      <WmSection className="border-b border-line bg-stone/60">
-        <WmContainer>
-          <WmSurface className="p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            <div className="lg:col-span-5">
-              <div className="flex items-center justify-between gap-4 mb-2">
-                <p className="text-xs font-semibold uppercase tracking-wider text-forest">
-                  Why Utkal Greens
-                </p>
-                <UtkalHeritageStamp className="hidden sm:block w-16 h-16 shrink-0" />
-              </div>
-              <h2 className="text-3xl sm:text-4xl font-semibold text-ink">
-                Grown with clinical hygiene. Priced for daily kitchens.
-              </h2>
-              <p className="mt-4 text-sm sm:text-base text-muted leading-relaxed">
-                Whether you&apos;re ordering a single 100 g punnet for home smoothies or
-                20 kg weekly for a gym or restaurant chain, every batch is cut dry,
-                date-stamped, and pre-cooled before leaving our Odisha racks.
-              </p>
-              <div className="mt-7 flex flex-wrap items-center gap-3">
-                <Link
-                  to="/gyms-and-kitchens"
-                  className="inline-flex items-center gap-2 bg-forest hover:bg-forest-dark text-white font-semibold text-sm px-5 min-h-[44px] rounded-lg transition-colors"
-                >
-                  <span>Plan Weekly B2B Supply</span>
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                </Link>
-                <Link
-                  to="/how-it-works"
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink hover:text-forest px-3 py-2"
-                >
-                  <span>See harvest process</span>
-                </Link>
-              </div>
-            </div>
-
-            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="p-5 rounded-xl bg-paper border border-line">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-                  Growing Medium
-                </p>
-                <p className="mt-1.5 text-lg font-semibold text-ink">
-                  Washed Coco-Peat & RO Water
-                </p>
-                <p className="mt-1.5 text-xs text-muted leading-relaxed">
-                  Zero soil-borne grit or chemical sprays. Store dry and rinse
-                  gently right before serving.
-                </p>
-              </div>
-
-              <div className="p-5 rounded-xl bg-paper border border-line">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-                  Harvest Timing
-                </p>
-                <p className="mt-1.5 text-lg font-semibold text-ink">
-                  5:00 AM Cut, Same-Day Dispatch
-                </p>
-                <p className="mt-1.5 text-xs text-muted leading-relaxed">
-                  Cut above the root line while turgor pressure is highest for crisp
-                  leaves.
-                </p>
-              </div>
-
-              <div className="p-5 rounded-xl bg-paper border border-line">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-                  Packaging Spec
-                </p>
-                <p className="mt-1.5 text-lg font-semibold text-ink">
-                  Vented Dry Punnets (2°C–4°C)
-                </p>
-                <p className="mt-1.5 text-xs text-muted leading-relaxed">
-                  Eliminates condensation so delicate radish and amaranth leaves stay
-                  fresh 6–10 days.
-                </p>
-              </div>
-
-              <div className="p-5 rounded-xl bg-paper border border-line">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-                  Commercial Billing
-                </p>
-                <p className="mt-1.5 text-lg font-semibold text-ink">
-                  0% GST · Batch-Dated Invoices
-                </p>
-                <p className="mt-1.5 text-xs text-muted leading-relaxed">
-                  GSTIN-ready invoicing and scheduled weekly or twice-weekly standing
-                  orders.
-                </p>
-              </div>
-            </div>
-          </WmSurface>
-        </WmContainer>
-      </WmSection>
-
-      {/* 7. Admin-Curated Verified Buyer Reviews */}
-      <WmSection className="border-b border-line bg-paper">
-        <WmContainer>
-          <div className="mb-10">
-            <p className="text-xs font-semibold uppercase tracking-wider text-forest mb-1.5">
-              Verified Customers
+      <section id="farm-gallery" className="scroll-mt-44 border-b border-line bg-stone/60 py-12 sm:py-16">
+        <WmContainer className="grid items-center gap-7 md:grid-cols-2 md:gap-12 lg:gap-16">
+          <div>
+            <h2 className="text-3xl sm:text-4xl font-semibold text-ink">How we grow in Bhubaneswar</h2>
+            <p className="mt-5 text-muted leading-relaxed">
+              We grow our shoots indoors in coco peat with filtered water.
+              Depending on the variety, the first leaves are ready to cut in 5–12 days.
             </p>
-            <h2 className="text-3xl sm:text-4xl font-semibold text-ink">
-              Trusted by kitchens, gyms, and home buyers
-            </h2>
-          </div>
-
-          {featuredHomeReviews.length === 0 ? (
-            <WmSurface className="p-6 sm:p-8 text-center max-w-2xl">
-              <p className="font-semibold text-ink text-base">
-                Be the first to review today&apos;s harvest
-              </p>
-              <p className="mt-1.5 text-sm text-muted leading-relaxed">
-                We only publish reviews from real Utkal Microgreens customers.
-                Tried a punnet? Open any variety page to share your tasting note
-                and photo.
-              </p>
-              <Link
-                to="/shop"
-                className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-forest hover:text-forest-dark"
-              >
-                <span>Browse varieties &amp; share a review</span>
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            <p className="mt-3 text-muted leading-relaxed">
+              At 5:00 AM we cut the shoots above the roots, pack them dry and mark the harvest date.
+              We chill the packs before dispatch.
+            </p>
+            <div className="mt-5 flex flex-wrap gap-x-6 text-sm font-semibold text-forest">
+              <Link className="inline-flex items-center gap-2 min-h-11 hover:underline" to="/how-it-works">
+                See how we pack and deliver <ArrowRight className="size-4" />
               </Link>
-            </WmSurface>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {featuredHomeReviews.slice(0, 6).map((review) => (
-                <WmSurface key={review.id} className="p-6 flex flex-col justify-between">
-                  <div>
-                    <div
-                      className="flex items-center gap-0.5 text-haldi mb-4"
-                      aria-label={`${review.rating} out of 5 stars`}
-                    >
-                      {Array.from({ length: 5 }).map((_, idx) => (
-                        <Star
-                          key={idx}
-                          className={`w-4 h-4 ${
-                            idx < review.rating
-                              ? 'fill-haldi text-haldi'
-                              : 'text-line'
-                          }`}
-                          aria-hidden="true"
-                        />
-                      ))}
-                    </div>
-                    {review.title && (
-                      <p className="font-bold text-sm text-ink mb-1.5">
-                        {review.title}
-                      </p>
-                    )}
-                    <p className="text-sm text-ink leading-relaxed">
-                      &ldquo;{review.comment}&rdquo;
-                    </p>
-                    {review.photoUrl && (
-                      <img
-                        src={review.photoUrl}
-                        alt={`Review photo by ${review.authorName}`}
-                        className="mt-4 w-24 h-24 rounded-lg object-cover border border-line bg-stone"
-                        loading="lazy"
-                      />
-                    )}
-                  </div>
+              <Link className="inline-flex items-center min-h-11 hover:underline" to="/about">Meet the team</Link>
+              <Link className="inline-flex items-center min-h-11 hover:underline" to="/policies#replacement">Freshness policy</Link>
+            </div>
+          </div>
+          <FarmGallery />
+        </WmContainer>
+      </section>
 
-                  <div className="mt-6 pt-4 border-t border-line">
-                    <p className="text-sm font-semibold text-ink">
-                      {review.authorName}
-                    </p>
-                    {review.authorCity && (
-                      <p className="text-xs text-muted mt-0.5">
-                        {review.authorCity}
+      {/* Featured reviews */}
+      <section className="border-b border-line bg-paper py-10 sm:py-14">
+        <WmContainer>
+          {featuredHomeReviews.length === 0 ? (
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="text-2xl font-semibold text-ink">Have you tried our microgreens?</h2>
+                <p className="mt-1.5 text-sm text-muted">
+                  Choose the variety you tried to share a tasting note and photo.
+                </p>
+              </div>
+              <Link to="/shop" className="inline-flex items-center gap-2 text-sm font-semibold text-forest min-h-11 hover:underline">
+                Share a review <ArrowRight className="size-4" />
+              </Link>
+            </div>
+          ) : (
+            <div>
+              <h2 className="mb-8 text-3xl sm:text-4xl font-semibold text-ink">Customer reviews</h2>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {featuredHomeReviews.slice(0, 6).map((review) => (
+                  <WmSurface key={review.id} className="p-6 flex flex-col justify-between">
+                    <div>
+                      <div
+                        className="flex items-center gap-0.5 text-haldi mb-4"
+                        aria-label={`${review.rating} out of 5 stars`}
+                      >
+                        {Array.from({ length: 5 }).map((_, idx) => (
+                          <Star
+                            key={idx}
+                            className={`w-4 h-4 ${
+                              idx < review.rating
+                                ? 'fill-haldi text-haldi'
+                                : 'text-line'
+                            }`}
+                            aria-hidden="true"
+                          />
+                        ))}
+                      </div>
+                      {review.title && (
+                        <p className="font-bold text-sm text-ink mb-1.5">
+                          {review.title}
+                        </p>
+                      )}
+                      <p className="text-sm text-ink leading-relaxed">
+                        &ldquo;{review.comment}&rdquo;
                       </p>
-                    )}
-                    <span className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-forest bg-forest-soft px-2 py-0.5 rounded">
-                      <Check className="w-3 h-3" aria-hidden="true" />
-                      <span>
-                        {review.accountKind === 'business'
-                          ? 'Verified B2B Buyer'
-                          : 'Verified Home Buyer'}
-                      </span>
-                    </span>
-                  </div>
-                </WmSurface>
-              ))}
+                      {review.photoUrl && (
+                        <PhotoView compact
+                          src={review.photoUrl}
+                          alt={`Review photo by ${review.authorName}`}
+                          className="mt-4 w-24 h-24 rounded-lg object-cover border border-line bg-stone"
+                        />
+                      )}
+                    </div>
+
+                    <div className="mt-6 pt-4 border-t border-line">
+                      <p className="text-sm font-semibold text-ink">
+                        {review.authorName}
+                      </p>
+                      {review.authorCity && (
+                        <p className="text-xs text-muted mt-0.5">
+                          {review.authorCity}
+                        </p>
+                      )}
+                      <p className="mt-1 text-xs text-muted">
+                        {review.accountKind === 'business' ? 'Business' : 'Home'} review
+                      </p>
+                    </div>
+                  </WmSurface>
+                ))}
+              </div>
             </div>
           )}
         </WmContainer>
-      </WmSection>
+      </section>
 
-      {/* 8. Quick FAQ Accordion */}
+      {/* Storage and delivery questions */}
       <WmSection className="bg-stone/50">
         <WmContainer className="max-w-4xl">
-          <div id="faq" className="scroll-mt-28 mb-8">
-            <p className="text-xs font-semibold uppercase tracking-wider text-forest mb-1.5">
-              Common Questions
-            </p>
+          <div id="faq" className="scroll-mt-44 mb-8">
             <h2 className="text-3xl sm:text-4xl font-semibold text-ink">
               Freshness, storage &amp; delivery
             </h2>
@@ -778,7 +519,7 @@ export function HomePage() {
                       aria-hidden="true"
                     />
                   </button>
-                  <div
+                  <div aria-hidden={!isOpen}
                     className={`grid transition-[grid-template-rows] duration-200 ease-out ${
                       isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
                     }`}

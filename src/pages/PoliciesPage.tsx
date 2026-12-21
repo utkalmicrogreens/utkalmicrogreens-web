@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import {
   ArrowRight,
   Clock,
@@ -7,7 +8,7 @@ import {
   ThermometerSnowflake,
   Truck,
   Wallet,
-} from 'lucide-react';
+} from '../components/icons/FarmIcons';
 import { BRAND_PROMISES } from '../data/policies';
 import { FREE_DELIVERY_THRESHOLD_INR, STANDARD_DELIVERY_FEE_INR } from '../lib/pricing';
 import { CHECKOUT_PAYMENT_MODEL } from '../lib/orderLifecycle';
@@ -16,6 +17,12 @@ import { usePageMeta } from '../hooks/usePageMeta';
 import { WmContainer, WmSurface } from '../components/ui/WatermelonContainer';
 
 export function PoliciesPage() {
+  const { hash } = useLocation();
+  useEffect(() => {
+    // Router links can arrive before this lazy-loaded section exists.
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'instant' });
+  }, [hash]);
+
   usePageMeta({
     title: 'Shipping, 6-Hour Replacement, Privacy & Purchase Terms | Utkal Microgreens',
     description:
@@ -63,7 +70,7 @@ export function PoliciesPage() {
 
       <WmContainer className="max-w-4xl py-10 sm:py-14 space-y-8">
         {/* 1. Shipping & Cold-Chain */}
-        <section id="shipping" className="scroll-mt-24">
+        <section id="shipping" className="scroll-mt-44">
           <WmSurface className="p-6 sm:p-8">
             <div className="flex items-center gap-2.5 text-forest">
               <Truck className="w-5 h-5 shrink-0" aria-hidden="true" />
@@ -85,11 +92,9 @@ export function PoliciesPage() {
                   {formatINR(STANDARD_DELIVERY_FEE_INR)} below that threshold.
                 </li>
                 <li>
-                  <strong className="text-ink">PIN estimates:</strong> Timings
-                  shown in the PIN checker are estimates based on regional lanes
-                  (Odisha next-day morning, major metros 24–36 hrs, other serviceable
-                  Indian PINs 36–48 hrs). Final courier availability and dispatch
-                  cut-off are confirmed at checkout or via our farm desk.
+                  <strong className="text-ink">Delivery estimates:</strong> Regional estimates
+                  start at dispatch. Harvest and packing time are separate. Confirm coverage
+                  and timing for your PIN with the farm before ordering.
                 </li>
                 <li>
                   <strong className="text-ink">Staffed support hours:</strong>{' '}
@@ -101,7 +106,7 @@ export function PoliciesPage() {
         </section>
 
         {/* 2. Payment & Order Confirmation */}
-        <section id="payment" className="scroll-mt-24">
+        <section id="payment" className="scroll-mt-44">
           <WmSurface className="p-6 sm:p-8">
             <div className="flex items-center gap-2.5 text-forest">
               <Wallet className="w-5 h-5 shrink-0" aria-hidden="true" />
@@ -133,7 +138,7 @@ export function PoliciesPage() {
         </section>
 
         {/* 3. 6-Hour Replacement Policy */}
-        <section id="replacement" className="scroll-mt-24">
+        <section id="replacement" className="scroll-mt-44">
           <WmSurface className="p-6 sm:p-8">
             <div className="flex items-center gap-2.5 text-forest">
               <ShieldCheck className="w-5 h-5 shrink-0" aria-hidden="true" />
@@ -143,12 +148,10 @@ export function PoliciesPage() {
             </div>
             <div className="mt-4 space-y-3 text-sm text-muted leading-relaxed">
               <p>
-                <strong className="text-ink">Claim window:</strong> Within{' '}
-                {BRAND_PROMISES.replacementWindowHours} hours of delivery.
+                {BRAND_PROMISES.replacementSummary}
               </p>
               <p>
-                <strong className="text-ink">Evidence &amp; channel:</strong>{' '}
-                {BRAND_PROMISES.replacementSummary} Reach us on WhatsApp at{' '}
+                Contact us on WhatsApp at{' '}
                 <a
                   href={`https://wa.me/${BRAND_PROMISES.whatsappDigits}`}
                   target="_blank"
@@ -163,20 +166,14 @@ export function PoliciesPage() {
                   className="text-forest font-semibold hover:underline"
                 >
                   {BRAND_PROMISES.ordersEmail}
-                </a>{' '}
-                with your Order ID and a clear photo of the affected pack.
-              </p>
-              <p>
-                <strong className="text-ink">Remedy:</strong> Choice of priority
-                replacement on the next 5:00 AM harvest cut or full credit/refund
-                for the affected pack(s).
+                </a>.
               </p>
             </div>
           </WmSurface>
         </section>
 
         {/* 4. Preparation & Food Safety */}
-        <section id="preparation" className="scroll-mt-24">
+        <section id="preparation" className="scroll-mt-44">
           <WmSurface className="p-6 sm:p-8">
             <div className="flex items-center gap-2.5 text-forest">
               <ThermometerSnowflake className="w-5 h-5 shrink-0" aria-hidden="true" />
@@ -195,7 +192,7 @@ export function PoliciesPage() {
         </section>
 
         {/* 5. Privacy Policy */}
-        <section id="privacy" className="scroll-mt-24">
+        <section id="privacy" className="scroll-mt-44">
           <WmSurface className="p-6 sm:p-8">
             <div className="flex items-center gap-2.5 text-forest">
               <Lock className="w-5 h-5 shrink-0" aria-hidden="true" />
@@ -226,7 +223,7 @@ export function PoliciesPage() {
         </section>
 
         {/* 6. Purchase Terms */}
-        <section id="terms" className="scroll-mt-24">
+        <section id="terms" className="scroll-mt-44">
           <WmSurface className="p-6 sm:p-8">
             <div className="flex items-center gap-2.5 text-forest">
               <Clock className="w-5 h-5 shrink-0" aria-hidden="true" />

@@ -10,7 +10,7 @@ import {
   Loader2,
   ShieldCheck,
   User,
-} from 'lucide-react';
+} from '../components/icons/FarmIcons';
 import {
   AccountKind,
   isStaffRole,
@@ -428,7 +428,7 @@ export function LoginPage() {
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-ink cursor-pointer"
+                    className="absolute right-0 top-1/2 -translate-y-1/2 size-10 grid place-items-center text-muted hover:text-ink cursor-pointer"
                   >
                     {showPassword ? (
                       <EyeOff className="w-4 h-4" aria-hidden="true" />

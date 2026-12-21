@@ -61,7 +61,7 @@ export const WHOLESALE_TIERS = [
     perks: [
       'Priority 5:00 AM dry-cut slot',
       'Weekly or twice-weekly drops',
-      'Instant replacement SLA',
+      '6-hour freshness claim window',
     ],
   },
   {

@@ -11,7 +11,7 @@ import {
   Star,
   ThermometerSnowflake,
   Truck,
-} from 'lucide-react';
+} from './icons/FarmIcons';
 import { formatINR, MicrogreenProduct, PackSize } from '../data/products';
 import { useCart } from '../context/CartContext';
 import { useShopPreferences } from '../context/ShopPreferencesContext';
@@ -96,8 +96,8 @@ export function ProductCard({
   );
 
   const etaLine = deliveryInfo?.ok
-    ? `Arrives ${deliveryInfo.etaShort} · Cold Pack`
-    : 'Cut Tomorrow 5 AM · 2°C–4°C Pack';
+    ? `${deliveryInfo.etaShort}`
+    : 'Chilled pack · 2°C–4°C';
 
   const handleToggleWishlist = () => {
     toggleWishlist(product.id);
@@ -137,7 +137,7 @@ export function ProductCard({
             onClick={handleToggleWishlist}
             aria-label={saved ? `Remove ${product.name} from saved` : `Save ${product.name}`}
             aria-pressed={saved}
-            className={`absolute top-3 right-3 w-9 h-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
+            className={`absolute top-3 right-3 w-10 h-10 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
               saved
                 ? 'bg-surface border-terracotta/30 text-terracotta ug-badge-pop'
                 : 'bg-paper/90 border-line text-ink hover:text-terracotta'
@@ -160,7 +160,7 @@ export function ProductCard({
                       {product.name}
                     </Link>
                   </h3>
-                  {/* Live Verified Rating Pill (Only shown when real approved reviews exist) */}
+                  {/* Customer Rating Pill (Only shown when real approved reviews exist) */}
                   {liveRating && (
                     <>
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-forest text-white text-[11px] font-semibold tabular-nums">
@@ -359,7 +359,7 @@ export function ProductCard({
           onClick={handleToggleWishlist}
           aria-label={saved ? `Remove ${product.name} from saved` : `Save ${product.name}`}
           aria-pressed={saved}
-          className={`absolute top-3 right-3 w-9 h-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
+          className={`absolute top-3 right-3 w-10 h-10 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
             saved
               ? 'bg-surface border-terracotta/30 text-terracotta ug-badge-pop'
               : 'bg-paper/90 border-line text-ink hover:text-terracotta'
@@ -494,7 +494,7 @@ export function ProductCard({
                   type="button"
                   onClick={() => updateQuantity(product.id, pack, inCartQty - 1)}
                   aria-label={`Decrease ${product.name} quantity`}
-                  className="w-9 h-[40px] inline-flex items-center justify-center hover:bg-forest-dark transition-colors cursor-pointer"
+                  className="w-10 h-10 inline-flex items-center justify-center hover:bg-forest-dark transition-colors cursor-pointer"
                 >
                   <Minus className="w-3.5 h-3.5" />
                 </button>
@@ -508,7 +508,7 @@ export function ProductCard({
                   type="button"
                   onClick={() => updateQuantity(product.id, pack, inCartQty + 1)}
                   aria-label={`Increase ${product.name} quantity`}
-                  className="w-9 h-[40px] inline-flex items-center justify-center hover:bg-forest-dark transition-colors cursor-pointer"
+                  className="w-10 h-10 inline-flex items-center justify-center hover:bg-forest-dark transition-colors cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                 </button>

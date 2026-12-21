@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { Check, X } from '../components/icons/FarmIcons';
 
 interface ToastOptions {
   actionLabel?: string;
@@ -70,7 +70,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => setToast(null)}
                 aria-label="Dismiss notification"
-                className="text-forest-soft/80 hover:text-white cursor-pointer"
+                className="grid size-10 -my-2 -mr-2 place-items-center text-forest-soft/80 hover:text-white cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>

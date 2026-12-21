@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -9,6 +9,7 @@ import {
   Heart,
   Home,
   Leaf,
+  LogIn,
   LogOut,
   Mail,
   MapPin,
@@ -24,7 +25,7 @@ import {
   Truck,
   User,
   X,
-} from 'lucide-react';
+} from './icons/FarmIcons';
 import { useCart } from '../context/CartContext';
 import { isStaffRole, ROLE_META, useAuth } from '../context/AuthContext';
 import { useCatalog } from '../context/CatalogContext';
@@ -36,13 +37,13 @@ import { BRAND_PROMISES } from '../data/policies';
 import { matchesProductQuery } from '../data/searchSynonyms';
 import { supabase } from '../lib/supabase';
 import { validateEmail } from '../lib/emailValidator';
-import { CartDrawer } from './CartDrawer';
+const CartDrawer = lazy(() => import('./CartDrawer').then(({ CartDrawer }) => ({ default: CartDrawer })));
 import { FloatingCartBar } from './FloatingCartBar';
 import { LiveOrderAlertBanner } from './admin/LiveOrderAlertBanner';
 import { ScrollToTopButton } from './ScrollToTopButton';
 import { PaymentBadges } from './icons/PaymentBadges';
 import { WmContainer } from './ui/WatermelonContainer';
-import utkalLogo from '../assets/utkal-logo.jpg';
+import utkalLogo from '../assets/utkal-logo-small.webp';
 
 const CATEGORY_MENU = [
   {
@@ -111,29 +112,30 @@ const TRENDING_SEARCHES = [
   'Wheatgrass',
 ];
 
-function BrandLockup({ footer = false }: { footer?: boolean }) {
+function BrandLockup({ variant = 'horizontal' }: { variant?: 'horizontal' | 'compact' | 'seal' }) {
+  if (variant === 'seal') {
+    return <img src={utkalLogo} alt="Utkal Microgreens" width={112} height={112}
+      className="-mx-3 -my-2 mix-blend-multiply" />;
+  }
+
   return (
-    <span className={`inline-flex items-center ${footer ? 'gap-2.5' : 'gap-1.5'}`}>
-      <img
-        src={utkalLogo}
-        alt=""
-        aria-hidden="true"
-        className={`${footer ? 'h-16 w-16' : 'h-12 w-12 lg:h-14 lg:w-14'} shrink-0 object-contain mix-blend-multiply`}
-      />
-      <span className="flex flex-col leading-none text-forest">
-        <span className={`${footer ? 'text-xl' : 'text-[13px] lg:text-[15px]'} font-bold tracking-[0.035em]`}>
-          UTKAL
+    <span className="inline-flex items-center gap-2 text-forest">
+      <img src="/utkal-emblem.svg" alt="Utkal Microgreens" width={48} height={48}
+        className="size-12 lg:size-14 mix-blend-multiply" />
+      {variant === 'horizontal' && (
+        <span aria-hidden="true" className="flex flex-col leading-none font-bold">
+          <span className="text-[16px] lg:text-lg tracking-[0.06em]">UTKAL</span>
+          <span className="mt-1 text-[9px] lg:text-[10px] tracking-[0.1em]">MICROGREENS</span>
         </span>
-        <span className={`${footer ? 'mt-1 text-[10px]' : 'mt-0.5 text-[8px] lg:text-[9px]'} font-bold tracking-[0.13em]`}>
-          MICROGREENS
-        </span>
-      </span>
+      )}
     </span>
   );
 }
 
 export function Layout() {
-  const { totalCount, openDrawer, lastAddedAt } = useCart();
+  const { totalCount, openDrawer, lastAddedAt, drawerOpen } = useCart();
+  const [cartLoaded, setCartLoaded] = useState(false);
+  useEffect(() => { if (drawerOpen) setCartLoaded(true); }, [drawerOpen]);
   const { user, logout } = useAuth();
   const { products, settings } = useCatalog();
   const { wishlist } = useShopPreferences();
@@ -159,6 +161,7 @@ export function Layout() {
   const [alertSubmitting, setAlertSubmitting] = useState(false);
   const [alertError, setAlertError] = useState('');
 
+  const mobileDialogRef = useRef<HTMLElement>(null);
   const desktopSearchInputRef = useRef<HTMLInputElement>(null);
   const mobileSearchRef = useRef<HTMLDivElement>(null);
   const pinContainerRef = useRef<HTMLDivElement>(null);
@@ -176,14 +179,36 @@ export function Layout() {
   useEffect(() => {
     if (!mobileOpen) return;
     const previousOverflow = document.body.style.overflow;
+    const previousFocus = document.activeElement as HTMLElement | null;
     document.body.style.overflow = 'hidden';
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMobileOpen(false);
+    const dialog = mobileDialogRef.current;
+    const focusable = () => Array.from(dialog?.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    ) || []).filter((element) => element.getClientRects().length > 0);
+    dialog?.querySelector<HTMLElement>('button[aria-label="Close menu"]')?.focus();
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setMobileOpen(false);
+      } else if (event.key === 'Tab') {
+        const controls = focusable();
+        if (!controls.length) return;
+        const first = controls[0];
+        const last = controls[controls.length - 1];
+        if (event.shiftKey && (document.activeElement === first || !dialog?.contains(document.activeElement))) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && (document.activeElement === last || !dialog?.contains(document.activeElement))) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
     };
-    window.addEventListener('keydown', closeOnEscape);
+    window.addEventListener('keydown', handleKey);
     return () => {
       document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', closeOnEscape);
+      window.removeEventListener('keydown', handleKey);
+      previousFocus?.focus();
     };
   }, [mobileOpen]);
 
@@ -295,7 +320,7 @@ export function Layout() {
       return;
     }
     setPinPopoverOpen(false);
-    showToast(`Delivering to ${res.pinCode} · ${res.etaShort}`);
+    showToast(`PIN ${res.pinCode} saved · ${res.etaShort}`);
   };
 
   const handleLogoClick = () => {
@@ -361,7 +386,7 @@ export function Layout() {
             </span>
             <span className="hidden lg:inline-flex items-center gap-1.5 text-forest-soft/90 shrink-0">
               <Truck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Free chilled delivery over ₹999</span>
+              <span>Free chilled delivery from ₹999 after discounts</span>
             </span>
           </div>
 
@@ -393,6 +418,7 @@ export function Layout() {
 
       {/* 3-Tier Marketplace Sticky Header */}
       <header className="sticky top-0 z-30 bg-paper/95 backdrop-blur-sm text-ink border-b border-line">
+        <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[200] focus:bg-white focus:px-4 focus:py-3 focus:text-forest">Skip to main content</a>
         {/* MOBILE HEADER (< md): Clean Amazon/Flipkart App Pattern — No Duplicate Cart */}
         <div className="md:hidden">
           {/* Mobile Row 1: Logo | Deliver-to-PIN pill | Menu */}
@@ -400,10 +426,9 @@ export function Layout() {
             <Link
               to="/"
               onClick={handleLogoClick}
-              aria-label="Utkal Microgreens — Go to home"
               className="inline-flex items-center shrink-0 transition-opacity duration-150 hover:opacity-85"
             >
-              <BrandLockup />
+              <BrandLockup variant="compact" />
             </Link>
 
             <div className="flex items-center gap-2 min-w-0">
@@ -414,7 +439,7 @@ export function Layout() {
                   setMobileOpen(false);
                   setPinError('');
                 }}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface border border-line text-[11px] font-semibold text-ink max-w-[175px] truncate cursor-pointer"
+                className="inline-flex items-center gap-1 min-h-10 px-2.5 py-1.5 rounded-lg bg-surface border border-line text-[11px] font-semibold text-ink max-w-[175px] truncate cursor-pointer"
               >
                 <MapPin className="w-3.5 h-3.5 text-forest shrink-0" aria-hidden="true" />
                 <span className="truncate tabular-nums">
@@ -498,7 +523,8 @@ export function Layout() {
               </div>
               <button
                 type="submit"
-                className="px-3.5 bg-forest text-white text-xs font-semibold shrink-0 cursor-pointer"
+                aria-label="Search"
+                className="min-h-10 min-w-10 px-3.5 bg-forest text-white text-xs font-semibold shrink-0 cursor-pointer"
               >
                 Go
               </button>
@@ -567,7 +593,6 @@ export function Layout() {
           <Link
             to="/"
             onClick={handleLogoClick}
-            aria-label="Utkal Microgreens — Go to home"
             className="inline-flex items-center shrink-0 transition-opacity duration-150 hover:opacity-85"
           >
             <BrandLockup />
@@ -595,6 +620,7 @@ export function Layout() {
             </div>
             <button
               type="submit"
+              aria-label="Search"
               className="inline-flex items-center justify-center gap-1.5 px-4 lg:px-5 bg-forest hover:bg-forest-dark text-white text-xs font-semibold shrink-0 cursor-pointer"
             >
               <Search className="w-4 h-4" aria-hidden="true" />
@@ -633,8 +659,7 @@ export function Layout() {
                   Choose your delivery PIN code
                 </p>
                 <p className="text-[11px] text-muted mb-3">
-                  See exact chilled delivery speed across all product pages and auto-fill
-                  Checkout.
+                  Save your PIN for checkout and see regional estimates. Confirm courier coverage with the farm.
                 </p>
                 <form onSubmit={handlePinSave} className="flex gap-2">
                   <input
@@ -663,7 +688,7 @@ export function Layout() {
                     {pinError}
                   </p>
                 )}
-                {deliveryInfo?.ok && !pinError && (
+                {deliveryInfo?.ok && !pinError && pinDraft === deliveryInfo.pinCode && (
                   <p className="mt-2.5 text-[11px] text-forest font-medium flex items-start gap-1.5">
                     <Truck className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
                     <span>{deliveryInfo.message}</span>
@@ -673,13 +698,13 @@ export function Layout() {
             )}
           </div>
 
-          {/* Right: Wishlist · Orders · Bag · Account */}
+          {/* Right: Saved · Orders · Bag · Account */}
           <div className="flex items-center gap-3 lg:gap-5 shrink-0">
             <Link
               to="/shop?saved=1"
               aria-label={`Saved varieties (${wishlist.length})`}
               title={`Saved (${wishlist.length})`}
-              className="inline-flex flex-col items-center gap-0.5 text-[10px] font-semibold text-ink hover:text-forest transition-colors"
+              className="inline-flex min-h-10 min-w-10 justify-center flex-col items-center gap-0.5 text-[10px] font-semibold text-ink hover:text-forest transition-colors"
             >
               <span className="relative inline-flex">
                 <Heart
@@ -694,14 +719,14 @@ export function Layout() {
                   </span>
                 )}
               </span>
-              <span>Wishlist</span>
+              <span>Saved</span>
             </Link>
 
             <Link
               to="/orders"
               aria-label="My orders and tracking"
               aria-current={location.pathname === '/orders' ? 'page' : undefined}
-              className={`inline-flex flex-col items-center gap-0.5 text-[10px] font-semibold transition-colors ${
+              className={`inline-flex min-h-10 min-w-10 justify-center flex-col items-center gap-0.5 text-[10px] font-semibold transition-colors ${
                 location.pathname === '/orders' ? 'text-forest' : 'text-ink hover:text-forest'
               }`}
             >
@@ -713,13 +738,13 @@ export function Layout() {
               type="button"
               onClick={openDrawer}
               key={`cart-btn-${lastAddedAt}`}
-              className={`inline-flex flex-col items-center gap-0.5 text-[10px] font-semibold transition-colors cursor-pointer active:scale-[0.98] ${
+              className={`inline-flex min-h-10 min-w-10 justify-center flex-col items-center gap-0.5 text-[10px] font-semibold transition-colors cursor-pointer active:scale-[0.98] ${
                 totalCount > 0 ? 'text-forest' : 'text-ink hover:text-forest'
               } ${lastAddedAt > 0 ? 'ug-badge-pop' : ''}`}
               aria-label={`Open harvest bag with ${totalCount} ${totalCount === 1 ? 'item' : 'items'}`}
             >
               <span className="relative inline-flex">
-                <ShoppingBag className="w-5 h-5" aria-hidden="true" />
+                <ShoppingBag active={totalCount > 0} className="w-5 h-5" aria-hidden="true" />
                 {totalCount > 0 && (
                   <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-terracotta text-white text-[9px] font-bold inline-flex items-center justify-center tabular-nums">
                     {totalCount > 99 ? '99+' : totalCount}
@@ -735,13 +760,13 @@ export function Layout() {
                   <Link
                     to="/admin"
                     title={`Admin (${ROLE_META[user.role].shortLabel})`}
-                    className="inline-flex flex-col items-center gap-0.5 text-[10px] font-semibold text-haldi hover:text-haldi/80 transition-colors"
+                    className="inline-flex min-h-10 min-w-10 justify-center flex-col items-center gap-0.5 text-[10px] font-semibold text-haldi hover:text-haldi/80 transition-colors"
                   >
                     <ShieldCheck className="w-5 h-5" aria-hidden="true" />
                     <span>Admin</span>
                   </Link>
                 )}
-                <div className="relative inline-flex flex-col items-center gap-0.5 text-[10px] font-semibold text-ink">
+                <div className="relative inline-flex min-h-10 min-w-10 justify-center flex-col items-center gap-0.5 text-[10px] font-semibold text-ink">
                   <span className="relative inline-flex">
                     <User className="w-5 h-5 text-forest" aria-hidden="true" />
                     <button
@@ -749,9 +774,9 @@ export function Layout() {
                       onClick={logout}
                       title="Sign out"
                       aria-label="Sign out"
-                      className="absolute -top-1.5 -right-2.5 w-4 h-4 rounded-full bg-surface border border-line flex items-center justify-center text-muted hover:text-terracotta transition-colors cursor-pointer"
+                      className="absolute -top-2 -right-5 size-10 flex items-start justify-end text-muted hover:text-terracotta cursor-pointer"
                     >
-                      <LogOut className="w-2.5 h-2.5" />
+                      <LogOut className="size-5 p-0.5 bg-surface rounded-full border border-line" />
                     </button>
                   </span>
                   <span className="max-w-[76px] truncate">{user.businessName}</span>
@@ -761,10 +786,10 @@ export function Layout() {
               <Link
                 to="/login"
                 state={{ from: location }}
-                className="inline-flex flex-col items-center gap-0.5 text-[10px] font-semibold text-ink hover:text-forest transition-colors"
+                className="inline-flex min-h-10 min-w-10 justify-center flex-col items-center gap-0.5 text-[10px] font-semibold text-ink hover:text-forest transition-colors"
               >
-                <User className="w-5 h-5 text-forest" aria-hidden="true" />
-                <span>Log in</span>
+                <LogIn className="w-5 h-5" aria-hidden="true" />
+                <span>Sign in</span>
               </Link>
             )}
           </div>
@@ -907,6 +932,7 @@ export function Layout() {
               onClick={() => setMobileOpen(false)}
             />
             <aside
+              ref={mobileDialogRef}
               role="dialog"
               aria-modal="true"
               aria-label="Mobile navigation"
@@ -916,8 +942,7 @@ export function Layout() {
                 <Link
                   to="/"
                   onClick={() => setMobileOpen(false)}
-                  aria-label="Utkal Microgreens — Go to home"
-                  className="inline-flex items-center"
+                      className="inline-flex items-center"
                 >
                   <BrandLockup />
                 </Link>
@@ -983,7 +1008,7 @@ export function Layout() {
                       onClick={() => setMobileOpen(false)}
                       className="inline-flex items-center gap-2 rounded-lg px-3 py-3 text-sm font-semibold text-forest"
                     >
-                      <User className="h-4 w-4" aria-hidden="true" />
+                      <LogIn className="h-4 w-4" aria-hidden="true" />
                       <span>Sign in / Account</span>
                     </Link>
                   )}
@@ -1028,7 +1053,7 @@ export function Layout() {
                   type="button"
                   onClick={() => setHeaderQuery('')}
                   aria-label="Clear search"
-                  className="text-muted hover:text-ink p-1 rounded-full cursor-pointer"
+                  className="text-muted hover:text-ink size-10 grid place-items-center rounded-full cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1117,7 +1142,7 @@ export function Layout() {
         </div>
       )}
 
-      <main className="flex-1">
+      <main id="main-content" tabIndex={-1} className="flex-1">
         <Outlet />
       </main>
 
@@ -1130,9 +1155,8 @@ export function Layout() {
               to="/"
               onClick={handleLogoClick}
               className="inline-flex mb-4"
-              aria-label="Utkal Microgreens — Go to home"
             >
-              <BrandLockup footer />
+              <BrandLockup variant="seal" />
             </Link>
             <p className="text-muted leading-relaxed max-w-xs">
               Cut-to-order indoor micro-greens grown in Odisha and dispatched chilled
@@ -1287,7 +1311,7 @@ export function Layout() {
         </div>
       </footer>
 
-      <CartDrawer />
+      {(drawerOpen || cartLoaded) && <Suspense fallback={null}><CartDrawer /></Suspense>}
       <FloatingCartBar />
       <LiveOrderAlertBanner />
       <ScrollToTopButton />
@@ -1329,7 +1353,7 @@ export function Layout() {
                       }`}
                     >
                       <Home
-                        className={`w-5 h-5 ${isHome ? 'fill-forest/20 stroke-[2.2]' : ''}`}
+                        className={`w-5 h-5 ${isHome ? 'fill-forest/18' : ''}`}
                         aria-hidden="true"
                       />
                     </span>
@@ -1355,7 +1379,7 @@ export function Layout() {
                       }`}
                     >
                       <Store
-                        className={`w-5 h-5 ${isShop ? 'fill-forest/20 stroke-[2.2]' : ''}`}
+                        className={`w-5 h-5 ${isShop ? 'fill-forest/18' : ''}`}
                         aria-hidden="true"
                       />
                     </span>
@@ -1383,7 +1407,7 @@ export function Layout() {
                       <Heart
                         className={`w-5 h-5 ${
                           isSaved
-                            ? 'fill-terracotta text-terracotta stroke-[2.2]'
+                            ? 'fill-terracotta text-terracotta'
                             : wishlist.length > 0
                               ? 'text-terracotta'
                               : ''
@@ -1402,12 +1426,13 @@ export function Layout() {
                   <button
                     type="button"
                     onClick={openDrawer}
+                    aria-label={`Open harvest bag with ${totalCount} ${totalCount === 1 ? 'item' : 'items'}`}
                     className="relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-muted hover:text-forest transition-colors cursor-pointer active:scale-95"
                   >
                     <span className="relative px-2.5 py-0.5 rounded-full">
-                      <ShoppingBag
+                      <ShoppingBag active={totalCount > 0}
                         className={`w-5 h-5 ${
-                          totalCount > 0 ? 'fill-forest/15 text-forest stroke-[2.1]' : ''
+                          totalCount > 0 ? 'text-forest' : ''
                         }`}
                         aria-hidden="true"
                       />
@@ -1442,18 +1467,18 @@ export function Layout() {
                       {isStaffRole(user?.role) ? (
                         <ShieldCheck
                           className={`w-5 h-5 text-haldi ${
-                            isAccount ? 'fill-haldi/20 stroke-[2.2]' : ''
+                            isAccount ? 'fill-haldi/18' : ''
                           }`}
                           aria-hidden="true"
                         />
                       ) : user ? (
                         <Package
-                          className={`w-5 h-5 ${isAccount ? 'fill-forest/20 stroke-[2.2]' : ''}`}
+                          className={`w-5 h-5 ${isAccount ? 'fill-forest/18' : ''}`}
                           aria-hidden="true"
                         />
                       ) : (
-                        <User
-                          className={`w-5 h-5 ${isAccount ? 'fill-forest/20 stroke-[2.2]' : ''}`}
+                        <LogIn
+                          className={`w-5 h-5 ${isAccount ? 'fill-forest/18' : ''}`}
                           aria-hidden="true"
                         />
                       )}

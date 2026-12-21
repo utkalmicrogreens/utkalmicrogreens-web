@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Lock, Minus, Plus, RefreshCw, Tag, Trash2 } from 'lucide-react';
+import { Lock, Minus, Plus, RefreshCw, Tag, Trash2 } from '../components/icons/FarmIcons';
 import { formatINR, PACK_LABELS } from '../data/products';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
@@ -108,7 +108,7 @@ export function CartPage() {
                           opts
                         )
                       }
-                      className="p-2 text-ink hover:bg-stone transition-colors cursor-pointer"
+                      className="size-10 shrink-0 grid place-items-center text-ink hover:bg-stone transition-colors cursor-pointer"
                       aria-label={`Decrease ${product.name} quantity`}
                     >
                       <Minus className="w-3.5 h-3.5" />
@@ -126,7 +126,7 @@ export function CartPage() {
                           opts
                         )
                       }
-                      className="p-2 text-ink hover:bg-stone transition-colors cursor-pointer"
+                      className="size-10 shrink-0 grid place-items-center text-ink hover:bg-stone transition-colors cursor-pointer"
                       aria-label={`Increase ${product.name} quantity`}
                     >
                       <Plus className="w-3.5 h-3.5" />
@@ -147,7 +147,7 @@ export function CartPage() {
                   <button
                     type="button"
                     onClick={() => removeItem(item.productId, item.packSize, opts)}
-                    className="p-2 text-muted hover:text-terracotta transition-colors cursor-pointer"
+                    className="size-10 shrink-0 grid place-items-center text-muted hover:text-terracotta transition-colors cursor-pointer"
                     aria-label={`Remove ${product.name}`}
                   >
                     <Trash2 className="w-4 h-4" />

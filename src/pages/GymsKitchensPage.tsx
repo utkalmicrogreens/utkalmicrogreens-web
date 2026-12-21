@@ -1,3 +1,4 @@
+import { BRAND_PROMISES } from '../data/policies';
 import { useMemo, useState } from 'react';
 import {
   ArrowDown,
@@ -18,7 +19,7 @@ import {
   ShoppingBag,
   TrendingUp,
   Truck,
-} from 'lucide-react';
+} from '../components/icons/FarmIcons';
 import { formatINR } from '../data/products';
 import {
   getActiveWholesaleTier,
@@ -100,7 +101,7 @@ const B2B_FAQS = [
   },
   {
     q: 'What is your replacement SLA if a shipment arrives warm or damaged?',
-    a: 'Send a quick photo on WhatsApp within 6 hours of delivery. We immediately credit the affected packs or dispatch a priority replacement on the very next 5:00 AM harvest cut at zero extra cost.',
+    a: BRAND_PROMISES.replacementSummary,
   },
 ] as const;
 
@@ -422,7 +423,7 @@ export function GymsKitchensPage() {
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-forest shrink-0" aria-hidden="true" />
-                Instant replacement SLA if transit warms
+                Report transit issues within 6 hours
               </span>
             </div>
           </div>
@@ -1124,11 +1125,10 @@ export function GymsKitchensPage() {
             <div className="bg-surface border border-line rounded-2xl p-5">
               <ColdChainBoxIcon className="w-10 h-10" />
               <h3 className="mt-4 font-bold text-base text-ink">
-                Instant Replacement SLA
+                Freshness policy
               </h3>
               <p className="mt-1.5 text-xs text-muted leading-relaxed">
-                2°C–4°C gel-packed crates hold crispness for 6–10 days. If transit
-                ever warms a crate, we replace it free on the next 5:00 AM cut.
+                {BRAND_PROMISES.replacementSummary}
               </p>
             </div>
 
@@ -1146,13 +1146,13 @@ export function GymsKitchensPage() {
         </WmContainer>
       </section>
 
-      {/* 6. VERIFIED B2B REVIEWS (Only rendered when real approved B2B reviews exist) */}
+      {/* 6. BUSINESS REVIEWS (Only rendered when real approved B2B reviews exist) */}
       {b2bApprovedReviews.length > 0 && (
         <section className="bg-paper border-b border-line">
           <WmContainer className="py-12 sm:py-16">
             <div className="max-w-2xl">
               <p className="text-xs font-bold uppercase tracking-wider text-forest">
-                Verified Commercial Buyers
+                Commercial reviews
               </p>
               <h2 className="mt-1 text-2xl sm:text-3xl font-bold text-ink">
                 Feedback from gyms, cafés &amp; kitchens
@@ -1167,7 +1167,7 @@ export function GymsKitchensPage() {
                 >
                   <div>
                     <span className="px-2 py-0.5 rounded-md bg-haldi-soft text-haldi text-xs font-bold tabular-nums">
-                      {rev.rating}.0 ★ Verified B2B
+                      {rev.rating}.0 ★ Business review
                     </span>
                     <p className="mt-4 text-sm text-ink leading-relaxed">
                       &ldquo;{rev.comment}&rdquo;

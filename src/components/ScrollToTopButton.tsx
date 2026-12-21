@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowUp } from 'lucide-react';
+import { ArrowUp } from './icons/FarmIcons';
 
 export function ScrollToTopButton() {
   const [visible, setVisible] = useState(false);

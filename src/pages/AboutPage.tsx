@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, Check, MapPin, MessageCircle, X } from 'lucide-react';
+import { ArrowRight, Check, MapPin, MessageCircle, X } from '../components/icons/FarmIcons';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { WmContainer, WmSurface } from '../components/ui/WatermelonContainer';
 import {

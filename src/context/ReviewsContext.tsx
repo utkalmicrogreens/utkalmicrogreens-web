@@ -45,7 +45,7 @@ function mapDbReview(row: DbReviewRow): CustomerReview {
   return {
     id: row.id,
     userId: row.user_id,
-    authorName: row.author_name || 'Verified Customer',
+    authorName: row.author_name || 'Customer',
     authorCity: row.author_city || '',
     accountKind: row.account_kind === 'business' ? 'business' : 'personal',
     productId: row.product_id || null,

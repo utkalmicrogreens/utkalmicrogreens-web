@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Minus, Plus, Scale, ShoppingBag, X } from 'lucide-react';
+import { Minus, Plus, Scale, ShoppingBag, X } from './icons/FarmIcons';
 import { formatINR, MicrogreenProduct } from '../data/products';
 import { useCatalog } from '../context/CatalogContext';
 import { useCart } from '../context/CartContext';
@@ -151,7 +151,7 @@ export function CompareModal({ open, onClose }: CompareModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Close comparison"
-            className="w-9 h-9 rounded-lg border border-line bg-paper inline-flex items-center justify-center text-ink hover:border-forest cursor-pointer"
+            className="w-10 h-10 rounded-lg border border-line bg-paper inline-flex items-center justify-center text-ink hover:border-forest cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -176,7 +176,7 @@ export function CompareModal({ open, onClose }: CompareModalProps) {
                         type="button"
                         onClick={() => removeCompare(p.id)}
                         aria-label={`Remove ${p.name}`}
-                        className="absolute top-2 right-2 w-7 h-7 rounded-full bg-paper/90 border border-line inline-flex items-center justify-center text-muted hover:text-terracotta cursor-pointer"
+                        className="absolute top-2 right-2 w-10 h-10 rounded-full bg-paper/90 border border-line inline-flex items-center justify-center text-muted hover:text-terracotta cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -301,7 +301,7 @@ export function CompareModal({ open, onClose }: CompareModalProps) {
                             type="button"
                             onClick={() => updateQuantity(p.id, '500g', qty - 1)}
                             aria-label={`Decrease ${p.name}`}
-                            className="w-9 h-9 inline-flex items-center justify-center hover:bg-forest-dark cursor-pointer"
+                            className="w-10 h-10 inline-flex items-center justify-center hover:bg-forest-dark cursor-pointer"
                           >
                             <Minus className="w-3.5 h-3.5" />
                           </button>
@@ -312,7 +312,7 @@ export function CompareModal({ open, onClose }: CompareModalProps) {
                             type="button"
                             onClick={() => updateQuantity(p.id, '500g', qty + 1)}
                             aria-label={`Increase ${p.name}`}
-                            className="w-9 h-9 inline-flex items-center justify-center hover:bg-forest-dark cursor-pointer"
+                            className="w-10 h-10 inline-flex items-center justify-center hover:bg-forest-dark cursor-pointer"
                           >
                             <Plus className="w-3.5 h-3.5" />
                           </button>
