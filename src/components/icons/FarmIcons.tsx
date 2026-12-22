@@ -122,3 +122,17 @@ export const Pencil = icon('M3 21L4 15L16 3L21 8L9 20ZM13 6L18 11');
 export const Trash2 = icon('M3 6H21M8 6V3H16V6M5 6L6 21H18L19 6M10 10V17M14 10V17');
 export const SlidersHorizontal = icon('M3 7H6M11 7H21M8 4a3 3 0 1 0 .1 0M3 17H13M19 17H21M16 14a3 3 0 1 0 .1 0');
 export const Settings = icon('M10 3H14L15 5L19 4L21 8L19 11L21 14L20 18H16L14 21H10L8 18H4L3 14L5 11L3 8L5 4L9 5ZM12 8a4 4 0 1 0 .1 0');
+
+export const ClipboardClock = icon(
+  'M9 3H15V7H9ZM9 5H6Q4 5 4 7V19Q4 21 6 21H10M15 5H18Q20 5 20 7V9' +
+  circle(16, 16, 6) + 'M16 13V16L18 17'
+);
+export const Scissors = icon(
+  circle(6, 6, 3) + circle(6, 18, 3) + 'M8.12 8.12L20 20M8.12 15.88L20 4'
+);
+export const ColdChainTruck = icon(
+  'M4 17H1.5V3H14V17H9M14 9H18L21 13V17H20' +
+  circle(6.5, 18, 2.5) + circle(17.5, 18, 2.5) +
+  'M7.5 5.8V14M4 8L11 12M4 12L11 8'
+);
+export const Weight = icon(circle(12, 5, 3) + 'M6 8H18L21 21H3Z');

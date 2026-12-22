@@ -4,8 +4,8 @@ import {
   AlertCircle,
   ArrowRight,
   Ban,
-  CheckCircle2,
-  ClipboardCheck,
+  PackageCheck,
+  ClipboardClock,
   Info,
   Loader2,
   Lock,
@@ -13,8 +13,8 @@ import {
   MessageCircle,
   RotateCcw,
   Search,
-  Sprout,
-  Truck,
+  Scissors,
+  ColdChainTruck,
   X,
 } from '../components/icons/FarmIcons';
 import { EmptyOrdersIllustration } from '../components/icons/UtkalIcons';
@@ -36,31 +36,31 @@ const TRACKING_STAGES: Array<{
   status: OrderStatus;
   label: string;
   shortLabel: string;
-  icon: typeof ClipboardCheck;
+  icon: typeof ClipboardClock;
 }> = [
   {
     status: 'Pending',
     label: ORDER_STATUS_META.Pending.label,
     shortLabel: ORDER_STATUS_META.Pending.shortLabel,
-    icon: ClipboardCheck,
+    icon: ClipboardClock,
   },
   {
     status: 'Harvesting',
     label: ORDER_STATUS_META.Harvesting.label,
     shortLabel: ORDER_STATUS_META.Harvesting.shortLabel,
-    icon: Sprout,
+    icon: Scissors,
   },
   {
     status: 'Dispatched',
     label: ORDER_STATUS_META.Dispatched.label,
     shortLabel: ORDER_STATUS_META.Dispatched.shortLabel,
-    icon: Truck,
+    icon: ColdChainTruck,
   },
   {
     status: 'Delivered',
     label: ORDER_STATUS_META.Delivered.label,
     shortLabel: ORDER_STATUS_META.Delivered.shortLabel,
-    icon: CheckCircle2,
+    icon: PackageCheck,
   },
 ];
 

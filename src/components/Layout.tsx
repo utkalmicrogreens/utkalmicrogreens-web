@@ -16,6 +16,7 @@ import {
   Menu,
   Package,
   Phone,
+  RefreshCw,
   Search,
   ShieldCheck,
   ShoppingBag,
@@ -24,6 +25,7 @@ import {
   TrendingUp,
   Truck,
   User,
+  Weight,
   X,
 } from './icons/FarmIcons';
 import { useCart } from '../context/CartContext';
@@ -1212,7 +1214,7 @@ export function Layout() {
                 <span>Packed dry at 2°C – 4°C</span>
               </li>
               <li className="flex items-center gap-2">
-                <Package className="w-4 h-4 text-forest shrink-0" aria-hidden="true" />
+                <Weight className="w-4 h-4 text-forest shrink-0" aria-hidden="true" />
                 <span>100 g, 500 g, and 1 kg packs</span>
               </li>
               <li className="flex items-center gap-2">
@@ -1220,7 +1222,7 @@ export function Layout() {
                 <span>India-only chilled delivery (INR)</span>
               </li>
               <li className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-forest shrink-0" aria-hidden="true" />
+                <RefreshCw className="w-4 h-4 text-forest shrink-0" aria-hidden="true" />
                 <Link to="/policies#replacement" className="hover:text-forest transition-colors">
                   6-hour freshness replacement policy
                 </Link>
